@@ -1,0 +1,39 @@
+using WionAgent.Workflow.Definitions;
+using YamlDotNet.Serialization;
+using YamlDotNet.Serialization.NamingConventions;
+using YamlDotNet.Core;
+using YamlDotNet.Core.Events;
+
+namespace WionAgent.Workflow.Serialization;
+
+/// <summary>Strict, bounded YAML format. No anchors, aliases, tags, multiple documents or unknown keys.</summary>
+public static class YamlDefinitionReader
+{
+    public static WorkflowDefinition ReadWorkflow(string yaml) => Read<WorkflowDefinition>(yaml);
+    public static CapabilityDefinition ReadCapability(string yaml) => Read<CapabilityDefinition>(yaml);
+
+    private static T Read<T>(string yaml)
+    {
+        if (System.Text.Encoding.UTF8.GetByteCount(yaml) is < 1 or > 65_536)
+            throw new InvalidDataException("YAML size bound.");
+        var parser = new Parser(new StringReader(yaml));
+        int documents = 0, depth = 0, events = 0;
+        while (parser.MoveNext())
+        {
+            if (++events > 8192) throw new InvalidDataException("YAML event bound.");
+            if (parser.Current is AnchorAlias ||
+                parser.Current is NodeEvent node && (!node.Anchor.IsEmpty || !node.Tag.IsEmpty))
+                throw new InvalidDataException("YAML references and tags are disabled.");
+            if (parser.Current is DocumentStart && ++documents > 1)
+                throw new InvalidDataException("One YAML document required.");
+            if (parser.Current is MappingStart or SequenceStart && ++depth > 16)
+                throw new InvalidDataException("YAML depth bound.");
+            if (parser.Current is MappingEnd or SequenceEnd) depth--;
+        }
+        return new DeserializerBuilder()
+            .WithNamingConvention(CamelCaseNamingConvention.Instance)
+            .WithDuplicateKeyChecking()
+            .Build()
+            .Deserialize<T>(yaml) ?? throw new InvalidDataException("Empty YAML document.");
+    }
+}

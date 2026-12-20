@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><RootNamespace>WionAgent.Business.Sdk</RootNamespace><AssemblyName>WionAgent.Business.Sdk</AssemblyName></PropertyGroup>
+  <ItemGroup>
+<FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../../Workflow/Workflow.Definitions/WionAgent.Workflow.Definitions.csproj" />
+    <ProjectReference Include="../../ExecutionPlane/Runtime.Abstractions/WionAgent.Runtime.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

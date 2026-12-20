@@ -1,0 +1,47 @@
+@if (operator(); as account) {
+  <button class="skip-link" type="button" (click)="main.focus()">Skip to content</button>
+  <div class="console-layout">
+    <aside class="sidebar" [class.open]="menuOpen()" id="console-nav">
+      <a routerLink="/" class="sidebar-brand" (click)="menuOpen.set(false)" aria-label="WionAgent overview"><wa-brand /></a>
+      <div class="workspace-label"><wa-icon name="fingerprint" [size]="17" /> Identity Plane</div>
+      <nav class="sidebar-nav" aria-label="Identity navigation">
+        @for (link of links; track link.path) {
+          <a [routerLink]="link.path" routerLinkActive="selected" [routerLinkActiveOptions]="{ exact: true }"
+            ariaCurrentWhenActive="page" (click)="menuOpen.set(false)">
+            <wa-icon [name]="link.icon" /> {{ link.label }}
+          </a>
+        }
+      </nav>
+      <div class="sidebar-footer">
+        <span class="avatar">{{ account.username.slice(0, 2).toUpperCase() }}</span>
+        <span class="sidebar-account"><strong>{{ account.username }}</strong><small>Identity administrator</small></span>
+        <a routerLink="/sign-out" class="icon-button" aria-label="Sign out" title="Sign out"><wa-icon name="logout" /></a>
+      </div>
+    </aside>
+    <div class="console-body">
+      <header class="topbar">
+        <button type="button" class="icon-button menu-toggle" aria-controls="console-nav" [attr.aria-expanded]="menuOpen()"
+          [attr.aria-label]="menuOpen() ? 'Close navigation' : 'Open navigation'" (click)="menuOpen.set(!menuOpen())">
+          <wa-icon [name]="menuOpen() ? 'close' : 'menu'" />
+        </button>
+        <span class="topbar-path">WionAgent <span>/</span> <strong>Identity Plane</strong></span>
+        <a class="topbar-account" routerLink="/sign-out" aria-label="Sign out of Identity Plane">
+          <wa-icon name="logout" [size]="17" /> <span>Sign out</span>
+        </a>
+      </header>
+      <main #main id="main-content" class="console-main" tabindex="-1">
+        <router-outlet />
+      </main>
+      <footer class="console-footer">WionAgent Identity Plane</footer>
+    </div>
+  </div>
+} @else {
+  <main class="session-ended">
+    <div class="panel">
+      <div class="icon-tile"><wa-icon name="lock" /></div>
+      <h1>Session ended</h1>
+      <p class="page-subtitle">Sign in again to continue managing the Identity Plane.</p>
+      <a class="button primary" routerLink="/welcome">Return to sign in <wa-icon name="arrowRight" /></a>
+    </div>
+  </main>
+}

@@ -1,0 +1,102 @@
+@let result = state();
+<a class="back-link" [routerLink]="[...project().link, 'runs']"><wa-icon name="arrowLeft" [size]="16" /> Runs</a>
+<header class="page-hero">
+  <div><h1>Run details</h1><p class="mono resource-id">{{ runId() }}</p></div>
+  <button class="button" type="button" (click)="refresh()"><wa-icon name="refresh" [size]="17" /> Refresh run</button>
+</header>
+@switch (result.status) {
+  @case ('loading') { <wa-status-panel loadingLabel="Loading execution receipts…" /> }
+  @case ('error') { <wa-status-panel [reason]="result.reason" (retry)="refresh()" /> }
+  @case ('ready') {
+    @let detail = result.value;
+    @let run = detail.run;
+    <div class="summary-grid run-summary">
+      <article class="panel summary-card"><h2>Run status</h2><strong>{{ run.status }}</strong>
+        @if (polling() && active(run.status)) { <p>Updating while this page is visible</p> }
+        @else if (active(run.status)) { <p>Refresh to check for updates</p> }
+      </article>
+      <article class="panel summary-card"><h2>Budget</h2><strong>{{ run.limit | currency:'USD':'symbol':'1.2-8' }}</strong>
+        <p>{{ run.blocked ? 'Blocked for review' : 'Run limit · USD' }}</p></article>
+      <article class="panel summary-card"><h2>Spent</h2><strong>{{ run.spent | currency:'USD':'symbol':'1.2-8' }}</strong>
+        <p>{{ run.reserved | currency:'USD':'symbol':'1.2-8' }} reserved</p></article>
+      <article class="panel summary-card"><h2>Model calls</h2><strong>{{ run.modelCalls }}</strong><p>Run revision {{ run.revision }}</p></article>
+    </div>
+    @if (run.result?.errorCode; as code) { <p class="notice" role="status">Run outcome code <span class="mono">{{ code }}</span></p> }
+    @if (notice()) { <p class="notice success" role="status">{{ notice() }}</p> }
+    @if (error()) { <p class="notice danger" role="alert">{{ error() }}</p> }
+    @if (project().access.operate && (run.status === 'accepted' || run.status === 'running')) {
+      <section class="panel feature-card" aria-label="Run controls">
+        @if (confirmation()) {
+          <p>Request cancellation of this run?</p>
+          <div class="actions">
+            <button class="button primary" type="button" [disabled]="busy()" (click)="cancel()">Confirm cancellation</button>
+            <button class="button" type="button" (click)="confirmation.set(false)">Keep running</button>
+          </div>
+        } @else { <button class="button" type="button" [disabled]="busy()" (click)="confirmation.set(true)">Request cancellation</button> }
+      </section>
+    }
+    @if (project().access.operate && run.status === 'completed' && run.result?.output) {
+      <section class="panel feature-card" aria-label="Accepted output">
+        <h2>Accepted output</h2>
+        @if (output(); as json) {
+          <pre data-testid="accepted-output" class="data-preview" tabindex="0">{{ json }}</pre>
+          <button class="button" type="button" (click)="output.set(null)">Hide output</button>
+        } @else {
+          <button class="button primary" type="button" [disabled]="busy()" (click)="loadOutput()">Load accepted output</button>
+        }
+      </section>
+    }
+    <section class="panel feature-card receipt-section" aria-labelledby="step-receipts">
+      <h2 id="step-receipts">Step receipts</h2>
+      @if (!detail.steps.length) { <p>No step receipts yet.</p> }
+      @else {
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Step receipts table">
+          <table><thead><tr><th scope="col">Step</th><th scope="col">State</th><th scope="col">Attempt</th><th scope="col">Invocation</th><th scope="col">Finished</th></tr></thead>
+            <tbody>@for (step of detail.steps; track step.invocationId) {
+              <tr><td>{{ step.nodeId }}</td><td><span class="tag">{{ step.state }}</span></td><td>{{ step.attempt }}</td>
+                <td class="mono">{{ step.invocationId }}</td><td>{{ (step.finishedAt | date:'medium') ?? '—' }}</td></tr>
+            }</tbody>
+          </table>
+        </div>
+      }
+    </section>
+    <section class="panel feature-card receipt-section" aria-labelledby="tool-receipts">
+      <h2 id="tool-receipts">Tool receipts</h2>
+      @if (!detail.tools.length) { <p>No tool receipts for this run.</p> }
+      @else {
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Tool receipts table">
+          <table><thead><tr><th scope="col">Step</th><th scope="col">Handler</th><th scope="col">State</th><th scope="col">Outcome</th></tr></thead>
+            <tbody>@for (tool of detail.tools; track tool.actionKey) {
+              <tr><td>{{ tool.nodeId }}</td><td>{{ tool.handler }}</td><td><span class="tag">{{ tool.state }}</span></td><td>{{ tool.reconciledOutcome ?? '—' }}</td></tr>
+            }</tbody>
+          </table>
+        </div>
+      }
+    </section>
+    @let usage = ledger();
+    <section class="panel feature-card receipt-section" aria-labelledby="usage-ledger">
+      <h2 id="usage-ledger">Usage ledger</h2>
+      @switch (usage.status) {
+        @case ('loading') { <p role="status">Loading ledger…</p> }
+        @case ('error') { <wa-status-panel [reason]="usage.reason" (retry)="refresh()" /> }
+        @case ('ready') {
+          @if (!usage.value.length) { <p>No ledger entries on this page.</p> }
+          @else {
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Usage ledger table">
+              <table><thead><tr><th scope="col">Event</th><th scope="col">Reserved Δ (USD)</th><th scope="col">Spent Δ (USD)</th><th scope="col">Price version</th><th scope="col">Recorded</th></tr></thead>
+                <tbody>@for (entry of usage.value.slice(0, ledgerSize); track $index) {
+                  <tr><td>{{ entry.eventType }}</td><td>{{ entry.reservedDelta | currency:'USD':'symbol':'1.2-8' }}</td>
+                    <td>{{ entry.spentDelta | currency:'USD':'symbol':'1.2-8' }}</td>
+                    <td class="mono">{{ entry.priceVersion }}</td><td>{{ entry.createdAt | date:'medium' }}</td></tr>
+                }</tbody>
+              </table>
+            </div>
+          }
+          @if (ledgerOffset() > 0 || usage.value.length > ledgerSize) {
+            <wa-page-controls [offset]="ledgerOffset()" [pageSize]="ledgerSize" [hasMore]="usage.value.length > ledgerSize" (change)="ledgerOffset.set($event)" />
+          }
+        }
+      }
+    </section>
+  }
+}

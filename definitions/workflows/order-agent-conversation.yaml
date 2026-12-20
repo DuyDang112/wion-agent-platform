@@ -1,0 +1,18 @@
+apiVersion: wionagent.io/v1
+name: order-agent-conversation
+version: 1
+entrypoint: review
+inputSchema: '{"type":"object","required":["orderId"],"properties":{"orderId":{"type":"string"}},"additionalProperties":false}'
+maxModelCalls: 1
+maxCostUsd: 1
+nodes:
+  - id: review
+    type: agent
+    uses: orders.conversation-reviewer@1
+    inputFrom: input
+    conversationMemory: true
+    next: done
+  - id: done
+    type: end
+    inputFrom: review
+    outcome: reviewed

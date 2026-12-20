@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><RootNamespace>WionAgent.Business.OrderManagement</RootNamespace><AssemblyName>WionAgent.Business.OrderManagement</AssemblyName></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/SDK/Business.Sdk/WionAgent.Business.Sdk.csproj" />
+  </ItemGroup>
+</Project>

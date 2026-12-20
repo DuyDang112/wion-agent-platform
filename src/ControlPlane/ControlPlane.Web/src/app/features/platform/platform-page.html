@@ -1,0 +1,36 @@
+@let result = state();
+<header class="page-hero">
+  <div><h1>Model catalog</h1><p>Model versions registered across the platform.</p></div>
+  <span class="hero-icon"><wa-icon name="layers" [size]="38" /></span>
+</header>
+@switch (result.status) {
+  @case ('loading') { <wa-status-panel loadingLabel="Loading model catalog…" /> }
+  @case ('error') { <wa-status-panel [reason]="result.reason" (retry)="context.refresh()" /> }
+  @case ('ready') {
+    <section class="panel" aria-label="Model versions">
+      @if (result.value.length === 0) {
+        <div class="directory-empty"><wa-icon name="box" /><p>No model versions are listed on this page.</p></div>
+      } @else {
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Model versions table">
+          <table><thead><tr><th scope="col">Model</th><th scope="col">Provider</th><th scope="col">Status</th><th scope="col">Revision</th></tr></thead>
+            <tbody>@for (version of result.value.slice(0, pageSize); track version.id) {
+              <tr><td>{{ version.model.model }}</td><td>{{ version.model.provider }}</td>
+                <td><span class="tag">{{ version.enabled ? 'Enabled' : 'Disabled' }}</span></td><td>{{ version.revision }}</td></tr>
+            }</tbody>
+          </table>
+        </div>
+      }
+      @if (offset() > 0 || result.value.length > pageSize) {
+        <footer class="directory-footer">
+          <span>Page {{ offset() / pageSize + 1 }}</span>
+          <div class="actions">
+            <button class="icon-button" type="button" aria-label="Previous page" [disabled]="offset() === 0"
+              (click)="offset.set(offset() - pageSize)"><wa-icon name="previous" [size]="17" /></button>
+            <button class="icon-button" type="button" aria-label="Next page" [disabled]="result.value.length <= pageSize || offset() + pageSize > 10000"
+              (click)="offset.set(offset() + pageSize)"><wa-icon name="next" [size]="17" /></button>
+          </div>
+        </footer>
+      }
+    </section>
+  }
+}

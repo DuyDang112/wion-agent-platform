@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><RootNamespace>WionAgent.BuildingBlocks.Domain</RootNamespace><AssemblyName>WionAgent.BuildingBlocks.Domain</AssemblyName></PropertyGroup>
+  <ItemGroup>
+  </ItemGroup>
+</Project>

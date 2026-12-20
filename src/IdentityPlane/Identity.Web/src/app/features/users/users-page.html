@@ -1,0 +1,66 @@
+<header class="page-heading">
+  <div><h1>Users</h1><p class="page-subtitle">Manage sign-in accounts and revoke active sessions.</p></div>
+  <button type="button" class="button primary" (click)="open()"><wa-icon name="plus" /> Create user</button>
+</header>
+@if (notice()) { <p class="notice success" role="status">{{ notice() }}</p> }
+@if (directory.error()) { <p class="notice danger" role="alert">{{ directory.error() }}</p> }
+<section class="panel directory" aria-label="User directory" [attr.aria-busy]="directory.loading()">
+  <wa-directory-tools placeholder="Search username or subject" [loading]="directory.loading()"
+    (search)="directory.search($event)" (refresh)="directory.load()" />
+  @if (directory.result(); as result) {
+    <div class="table-wrap" tabindex="0" role="region" aria-label="User records">
+      <table>
+        <thead><tr><th scope="col">Username</th><th scope="col">Subject</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+        <tbody>
+          @for (user of result.items; track user.subject) {
+            <tr>
+              <td><div class="record-title"><span class="avatar record-avatar">{{ user.username.slice(0, 2).toUpperCase() }}</span>
+                <strong>{{ user.username }}</strong>@if (actor()?.subject === user.subject) { <small class="muted">You</small> }
+              </div></td>
+              <td class="mono wrap-id">{{ user.subject }}</td>
+              <td><span class="status" [class.active]="user.status === 'active'" [class.warning]="user.status === 'locked'">{{ user.status }}</span></td>
+              <td><div class="row-actions">
+                @if (actor()?.subject !== user.subject) {
+                  @if (user.status === 'disabled') {
+                    <button class="button secondary compact" type="button" (click)="open(user, 'enable')">Enable</button>
+                  } @else {
+                    <button class="button secondary compact" type="button" (click)="open(user, 'revoke-sessions')">Revoke sessions</button>
+                    <button class="button secondary compact" type="button" (click)="open(user, 'disable')">Disable</button>
+                  }
+                }
+              </div></td>
+            </tr>
+          } @empty {
+            <tr><td colspan="4" class="empty-state">No users match this search.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <wa-page-controls [page]="result.page" [hasNext]="result.hasNext" [loading]="directory.loading()" (change)="directory.load($event)" />
+  } @else if (directory.loading()) {
+    <p class="empty-state" role="status">Loading users…</p>
+  }
+</section>
+
+@let selection = selected();
+<wa-dialog [title]="selection ? actions[selection.action].title : 'Create user'" [busy]="saving()" (closed)="clear()">
+  @if (error()) { <p class="notice danger" role="alert">{{ error() }}</p> }
+  @if (selection) {
+    <p class="dialog-copy"><strong>{{ selection.user.username }}</strong><br>{{ actions[selection.action].description }}</p>
+    <div class="dialog-actions">
+      <button class="button secondary" type="button" [disabled]="saving()" (click)="close()">Cancel</button>
+      <button class="button" [class.primary]="selection.action === 'enable'" [class.destructive]="selection.action !== 'enable'"
+        type="button" [disabled]="saving()" (click)="save()">{{ saving() ? 'Saving…' : actions[selection.action].title }}</button>
+    </div>
+  } @else {
+    <form class="form-stack" [formGroup]="form" (ngSubmit)="save()">
+      <label>Username <input formControlName="username" autocomplete="off" required maxlength="128"></label>
+      <label>Initial password <input formControlName="password" type="password" autocomplete="new-password" required minlength="12" maxlength="512"></label>
+      <p class="field-hint">Use at least 12 characters, including upper and lower case letters, a number and a symbol.</p>
+      <div class="dialog-actions">
+        <button class="button secondary" type="button" [disabled]="saving()" (click)="close()">Cancel</button>
+        <button class="button primary" type="submit" [disabled]="form.invalid || saving()">{{ saving() ? 'Creating…' : 'Create user' }}</button>
+      </div>
+    </form>
+  }
+</wa-dialog>

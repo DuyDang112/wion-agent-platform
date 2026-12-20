@@ -1,0 +1,40 @@
+<header class="page-heading">
+  <div><h1>Security</h1><p class="page-subtitle">Review OpenID Connect settings for this Identity Plane.</p></div>
+  <a class="button secondary" href="/.well-known/openid-configuration" target="_blank" rel="noopener noreferrer">
+    Discovery document <wa-icon name="external" [size]="17" />
+  </a>
+</header>
+@if (error()) {
+  <div class="notice danger" role="alert">{{ error() }} <button class="text-button" type="button" (click)="load()">Retry</button></div>
+} @else if (!config()) { <p class="notice" role="status">Loading security configuration…</p> }
+
+@if (config(); as settings) {
+  <div class="security-grid">
+    <section class="panel detail-panel">
+      <div class="section-heading"><span class="icon-tile"><wa-icon name="shield" /></span><h2>Console authentication</h2></div>
+      <dl class="details">
+        <div><dt>Issuer</dt><dd class="mono">{{ settings.issuer }}</dd></div>
+        <div><dt>Client ID</dt><dd class="mono">{{ settings.consoleClientId }}</dd></div>
+        <div><dt>Redirect URI</dt><dd class="mono">{{ settings.redirectUri }}</dd></div>
+        <div><dt>Grant</dt><dd>Authorization Code with S256 PKCE</dd></div>
+        <div><dt>API scope</dt><dd class="mono">{{ settings.apiScope }}</dd></div>
+        <div><dt>Access token lifetime</dt><dd>{{ settings.accessTokenMinutes }} minutes</dd></div>
+        <div><dt>Code lifetime</dt><dd>{{ settings.authorizationCodeMinutes }} minutes</dd></div>
+      </dl>
+    </section>
+    <section class="panel detail-panel">
+      <div class="section-heading"><span class="icon-tile tone-purple"><wa-icon name="code" /></span><h2>Protocol endpoints</h2></div>
+      <dl class="details">
+        @for (endpoint of endpoints; track endpoint.path) {
+          <div><dt>{{ endpoint.label }}</dt><dd class="mono">{{ endpoint.path }}</dd></div>
+        }
+      </dl>
+    </section>
+    <section class="panel detail-panel">
+      <div class="section-heading"><span class="icon-tile tone-amber"><wa-icon name="key" /></span><h2>Machine scopes</h2></div>
+      <ul class="scope-list">
+        @for (scope of settings.machineScopes; track scope) { <li class="mono">{{ scope }}</li> }
+      </ul>
+    </section>
+  </div>
+}

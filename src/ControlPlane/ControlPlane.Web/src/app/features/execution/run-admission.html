@@ -1,0 +1,43 @@
+<section class="panel feature-card" aria-label="Run admission">
+  <h2>Run deployment</h2>
+  <p>Enter input for this published version and set a USD budget.</p>
+  <form (submit)="$event.preventDefault(); start()">
+    <fieldset [disabled]="busy() || !!pending()">
+      @if (fields(); as schema) {
+        @for (field of schema; track field.name) {
+          <label>{{ field.name }} @if (field.required) { <span class="field-required">Required</span> }
+            @if (field.options.length || field.type === 'boolean') {
+              <select [required]="field.required" [value]="values().get(field.name) ?? ''" (change)="update(field.name, $any($event.target).value)">
+                <option value="">Choose a value</option>
+                @for (option of field.type === 'boolean' ? ['true', 'false'] : field.options; track option) { <option [value]="option">{{ option }}</option> }
+              </select>
+            } @else {
+              <input [type]="field.type === 'string' ? 'text' : 'number'" [attr.step]="field.type === 'integer' ? '1' : 'any'"
+                [required]="field.required" [value]="values().get(field.name) ?? ''" autocomplete="off" (input)="update(field.name, $any($event.target).value)">
+            }
+          </label>
+        } @empty { <p>This workflow accepts an empty input object.</p> }
+      } @else {
+        <label>Run input JSON<textarea rows="6" spellcheck="false" [value]="json()" (input)="json.set($any($event.target).value)"></textarea></label>
+      }
+      <label>Budget (USD)<input type="number" step="0.00000001" min="0" [max]="maxBudget()" required [value]="budget()"
+        (input)="budget.set($any($event.target).value)"></label>
+      <p>Published limit {{ maxBudget() | currency:'USD':'symbol':'1.2-8' }}.</p>
+      <button class="button primary" type="submit">Start run <wa-icon name="arrowRight" [size]="17" /></button>
+    </fieldset>
+  </form>
+  @if (busy()) { <p role="status">Checking admission…</p> }
+  @if (error()) { <p class="notice danger" role="alert">{{ error() }}</p> }
+  @if (pending(); as request) {
+    @if (!busy() || error()) {
+      <div class="confirm-box" aria-label="Pending admission">
+        <p>Admission pending confirmation for run <a class="mono" [routerLink]="[...project().link, 'runs', request.runId]">{{ request.runId }}</a>.</p>
+        <div class="actions">
+          <button class="button" type="button" [disabled]="busy()" (click)="check()">Check run status</button>
+          @if (canRetry()) { <button class="button primary" type="button" [disabled]="busy()" (click)="retry()">Retry same admission</button> }
+        </div>
+        @if (canRetry()) { <p role="status">No run is visible for this ID yet. Retrying uses the same ID, input, and budget.</p> }
+      </div>
+    }
+  }
+</section>

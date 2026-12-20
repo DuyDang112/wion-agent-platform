@@ -1,0 +1,44 @@
+using WionAgent.BuildingBlocks.Domain;
+using System.Text.Json;
+using Npgsql;
+using WionAgent.Runtime.Abstractions;
+
+namespace WionAgent.Runtime.Infrastructure;
+
+public sealed partial class ToolCallStore
+{
+    internal static async Task<ToolCallRow?> ReadAsync(NpgsqlConnection c, NpgsqlTransaction tx,
+        ExecutionScope scope, CancellationToken ct)
+    {
+        await using var cmd = Db.Command(c, tx, scope, """
+            SELECT invocation_id,capability_version,input_digest,handler_key,mutation,dispatch_attempt,state,output_ref
+            FROM execution.tool_calls WHERE org=@org AND project=@project AND run_id=@run AND node_id=@node
+            """, ("node", scope.StepKey));
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        if (!await reader.ReadAsync(ct)) return null;
+        return new(reader.GetGuid(0), reader.GetGuid(1), reader.GetString(2), reader.GetString(3),
+            reader.GetBoolean(4), reader.GetInt32(5), reader.GetString(6),
+            reader.IsDBNull(7) ? null : JsonSerializer.Deserialize<ArtifactReference>(reader.GetString(7)));
+    }
+
+    internal static async Task SetUnknownAsync(NpgsqlConnection c, NpgsqlTransaction tx, ExecutionScope scope, CancellationToken ct)
+    {
+        await using var cmd = Db.Command(c, tx, scope, """
+            UPDATE execution.tool_calls SET state='unknown',finished_at=clock_timestamp()
+            WHERE org=@org AND project=@project AND run_id=@run AND node_id=@node AND state='dispatching'
+            """, ("node", scope.StepKey));
+        await cmd.ExecuteNonQueryAsync(ct);
+    }
+
+    public async Task MarkUnknownAsync(ExecutionScope scope, CancellationToken ct)
+    {
+        await using var c = await Db.OpenAsync(db, scope.Project, ct);
+        await using var tx = await c.BeginTransactionAsync(ct);
+        if (!await PostgresRunStore.IsActiveAsync(c, tx, scope, true, ct) ||
+            !await auth.CheckDbAsync(c, tx, scope, ct)) return;
+        var row = await ReadAsync(c, tx, scope, ct);
+        if (row?.Attempt != scope.AttemptNo) return;
+        await SetUnknownAsync(c, tx, scope, ct);
+        await tx.CommitAsync(ct);
+    }
+}

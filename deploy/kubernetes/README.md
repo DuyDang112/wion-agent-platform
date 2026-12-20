@@ -1,0 +1,24 @@
+# Production deployment starter
+
+agent-worker.example.yaml is a **template**, not a one-command production
+deployment. Use a private registry digest, precreated namespace/Secret and
+approved certs, resources, service identity and NetworkPolicy. Repeat for each
+pool and shard using the corresponding image and pool token. Configure API
+separately behind HTTPS/OIDC ingress. Never attach Compose dev Temporal SQLite
+or local DB credentials to production.
+
+The Secret provides WION_CONNECTION (verified TLS), WION_AGENT_TOKEN,
+WION_ARTIFACT_KEY_BASE64/ID, provider credential key/ID if needed,
+TEMPORAL_ADDRESS/NAMESPACE and managed API key or mounted TLS cert paths.
+Do not share database admin credentials with worker pods. No K8s API
+permissions needed by the example worker. Keep probe/metrics port private.
+
+The CPU HPA is a starting fallback, not the long-term scaler. Install a trusted
+metrics adapter and scale same shard replicas on Temporal schedule-to-start/
+task queue latency and backlog after capacity tests. Size global and per-project
+model limits, Postgres max connections and provider quotas against replica
+count. PDB/termination grace do not promise durability alone; the existing
+Temporal retry, activity fences and billing reconciliation remain authoritative.
+
+See [operations and production readiness](../../docs/WIONAGENT.md#12-operations-and-production-readiness). The YAML was syntax checked; no Kubernetes
+cluster was available to apply or benchmark it.

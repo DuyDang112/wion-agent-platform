@@ -1,0 +1,115 @@
+{
+  "workflow": {
+    "apiVersion": "wionagent.io/v1",
+    "name": "refund-parallel",
+    "version": 1,
+    "entrypoint": "lookup",
+    "inputSchema": "{\"type\":\"object\",\"required\":[\"orderId\"],\"properties\":{\"orderId\":{\"type\":\"string\"}},\"additionalProperties\":false}",
+    "maxModelCalls": 2,
+    "maxCostUsd": 1,
+    "nodes": [
+      {
+        "id": "lookup",
+        "type": "activity",
+        "uses": "orders.lookup@1",
+        "inputFrom": "input",
+        "next": "fan-out"
+      },
+      {
+        "id": "fan-out",
+        "type": "parallel",
+        "inputFrom": "lookup",
+        "branches": [
+          "advisor",
+          "reviewer"
+        ],
+        "next": "merge"
+      },
+      {
+        "id": "advisor",
+        "type": "agent",
+        "uses": "orders.refund-advisor@1",
+        "inputFrom": "lookup",
+        "next": "merge"
+      },
+      {
+        "id": "reviewer",
+        "type": "agent",
+        "uses": "orders.refund-reviewer@1",
+        "inputFrom": "lookup",
+        "next": "merge"
+      },
+      {
+        "id": "merge",
+        "type": "join",
+        "inputFrom": "lookup",
+        "next": "project-result",
+        "outputSchema": "{\"type\":\"object\",\"required\":[\"orderId\",\"decision\",\"reviewDecision\",\"reason\"],\"properties\":{\"orderId\":{\"type\":\"string\"},\"decision\":{\"type\":\"string\"},\"reviewDecision\":{\"type\":\"string\"},\"reason\":{\"type\":\"string\"}},\"additionalProperties\":false}",
+        "mappings": [
+          {
+            "target": "orderId",
+            "source": "lookup",
+            "field": "orderId"
+          },
+          {
+            "target": "decision",
+            "source": "advisor",
+            "field": "decision"
+          },
+          {
+            "target": "reviewDecision",
+            "source": "reviewer",
+            "field": "decision"
+          },
+          {
+            "target": "reason",
+            "source": "advisor",
+            "field": "reason"
+          }
+        ]
+      },
+      {
+        "id": "project-result",
+        "type": "map",
+        "inputFrom": "merge",
+        "next": "finished",
+        "outputSchema": "{\"type\":\"object\",\"required\":[\"orderId\",\"advisor\",\"reviewer\"],\"properties\":{\"orderId\":{\"type\":\"string\"},\"advisor\":{\"type\":\"string\"},\"reviewer\":{\"type\":\"string\"}},\"additionalProperties\":false}",
+        "mappings": [
+          {
+            "target": "orderId",
+            "source": "merge",
+            "field": "orderId"
+          },
+          {
+            "target": "advisor",
+            "source": "merge",
+            "field": "decision"
+          },
+          {
+            "target": "reviewer",
+            "source": "merge",
+            "field": "reviewDecision"
+          }
+        ]
+      },
+      {
+        "id": "finished",
+        "type": "end",
+        "inputFrom": "project-result",
+        "outcome": "review-ready"
+      }
+    ]
+  },
+  "agents": [
+    {
+      "name": "orders.refund-reviewer",
+      "version": 1,
+      "kind": "agent",
+      "instruction": "Review the supplied order facts. Provide refund advice only; never execute a refund.",
+      "inputSchema": "{\"type\":\"object\",\"required\":[\"orderId\",\"status\",\"refundable\"],\"properties\":{\"orderId\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"refundable\":{\"type\":\"boolean\"}},\"additionalProperties\":false}",
+      "outputSchema": "{\"type\":\"object\",\"required\":[\"decision\",\"reason\"],\"properties\":{\"decision\":{\"type\":\"string\",\"enum\":[\"eligible\",\"ineligible\",\"review\"]},\"reason\":{\"type\":\"string\"}},\"additionalProperties\":false}",
+      "readOnly": true
+    }
+  ],
+  "provider": "mock"
+}

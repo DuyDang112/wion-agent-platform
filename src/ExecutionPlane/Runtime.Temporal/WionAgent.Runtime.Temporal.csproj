@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><RootNamespace>WionAgent.Runtime.Temporal</RootNamespace><AssemblyName>WionAgent.Runtime.Temporal</AssemblyName></PropertyGroup>
+  <ItemGroup>
+<ProjectReference Include="../Runtime.Abstractions/WionAgent.Runtime.Abstractions.csproj" />
+<ProjectReference Include="../../BuildingBlocks/Infrastructure/WionAgent.BuildingBlocks.Infrastructure.csproj" />
+      <PackageReference Include="Temporalio" />
+  </ItemGroup>
+</Project>

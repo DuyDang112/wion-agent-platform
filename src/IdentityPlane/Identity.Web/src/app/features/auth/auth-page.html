@@ -1,0 +1,81 @@
+@let csrf = token();
+<main class="auth-layout">
+  <section class="auth-aside">
+    <wa-brand />
+    <div class="auth-art" aria-hidden="true">
+      <div class="art-ring art-ring-outer"></div>
+      <div class="art-ring art-ring-inner"></div>
+      <div class="art-node art-node-top"><wa-icon name="key" [size]="22" /></div>
+      <div class="art-node art-node-bottom"><wa-icon name="users" [size]="22" /></div>
+      <div class="art-center"><wa-icon name="fingerprint" [size]="68" /></div>
+    </div>
+    <div class="auth-aside-caption">
+      <h2>Identity Plane</h2>
+      <p>Manage access for people and applications across WionAgent.</p>
+    </div>
+  </section>
+  <section class="auth-content" aria-labelledby="auth-title">
+    <div class="auth-card">
+      <span class="auth-mobile-brand"><wa-brand /></span>
+      <div class="icon-tile auth-icon"><wa-icon [name]="mode === 'sign-out' ? 'logout' : 'fingerprint'" [size]="25" /></div>
+      <h1 id="auth-title">
+        @switch (mode) {
+          @case ('sign-out') { Sign out }
+          @case ('callback') { Completing sign-in }
+          @case ('resume') { Continuing sign-in }
+          @default { Sign in to WionAgent }
+        }
+      </h1>
+      <p class="page-subtitle">
+        @switch (mode) {
+          @case ('sign-out') { This ends your active WionAgent sessions. }
+          @case ('sign-in') { Enter your operator credentials to open the Identity Plane. }
+          @case ('callback') { Verifying your Identity Plane access. }
+          @case ('resume') { Returning to your application. }
+          @default { Use your operator account to continue to the Identity Plane. }
+        }
+      </p>
+      @if (error()) { <p class="notice danger" role="alert">{{ error() }}</p> }
+      @if (mode === 'welcome') {
+        @if (session.operator()) {
+          <a routerLink="/" class="button primary full">Open console <wa-icon name="arrowRight" /></a>
+        } @else {
+          <button class="button primary full" type="button" [disabled]="busy()" (click)="start()">
+            {{ busy() ? 'Opening sign-in…' : 'Continue to sign in' }} <wa-icon name="arrowRight" />
+          </button>
+        }
+      } @else if (mode === 'sign-in' && csrf) {
+        @if (failed) { <p class="notice danger" role="alert">Sign-in failed. Check your credentials or try again later.</p> }
+        <form class="form-stack" method="post" action="/login" ngNoForm>
+          <input type="hidden" [name]="csrf.name" [value]="csrf.value">
+          <input type="hidden" name="returnUrl" [value]="returnUrl">
+          <label>Username <input name="username" autocomplete="username" maxlength="256" required></label>
+          <label for="password">Password</label>
+          <div class="password-field">
+            <input id="password" name="password" [type]="showPassword() ? 'text' : 'password'"
+              autocomplete="current-password" maxlength="512" required>
+            <button type="button" class="icon-button" [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+              [attr.aria-pressed]="showPassword()" (click)="showPassword.set(!showPassword())">
+              <wa-icon [name]="showPassword() ? 'eyeOff' : 'eye'" />
+            </button>
+          </div>
+          <button class="button primary full" type="submit">Sign in <wa-icon name="arrowRight" /></button>
+        </form>
+      } @else if (mode === 'sign-out' && csrf) {
+        <form class="form-stack" method="post" action="/connect/logout" ngNoForm (submit)="session.clear()">
+          <input type="hidden" [name]="csrf.name" [value]="csrf.value">
+          <input type="hidden" name="client_id" value="wionagent-identity-console">
+          <input type="hidden" name="post_logout_redirect_uri" [value]="logoutRedirect">
+          <button class="button primary full" type="submit">Sign out <wa-icon name="logout" /></button>
+        </form>
+      }
+      @if (busy() && mode !== 'welcome') { <p class="notice" role="status">Please wait…</p> }
+      @if (mode !== 'welcome' && !busy()) {
+        <div class="auth-links">
+          <a routerLink="/welcome"><wa-icon name="arrowLeft" [size]="16" /> Back to console</a>
+          @if (mode === 'callback' && error()) { <a routerLink="/sign-out">Switch account</a> }
+        </div>
+      }
+    </div>
+  </section>
+</main>

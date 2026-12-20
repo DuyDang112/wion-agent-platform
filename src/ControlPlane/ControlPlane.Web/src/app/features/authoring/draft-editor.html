@@ -1,0 +1,182 @@
+@let current = draft();
+@let scope = project();
+<a class="back-link" [routerLink]="listLink()"><wa-icon name="arrowLeft" [size]="16" /> {{ kind() === 'workflow' ? 'Workflows' : 'Agents' }}</a>
+<header class="page-hero">
+  <div>
+    <h1>{{ current?.name ?? (draftId() ? 'Draft details' : 'New ' + kind()) }}</h1>
+    <p>@if (current) { Draft revision {{ current.revision }} @if (current.archived) { · Archived } } @else { {{ kind() === 'workflow' ? 'Start with a catalog example, YAML, or a declarative definition.' : 'Define the agent instructions and schemas.' }} }</p>
+  </div>
+  @if (current?.publishedDeployment; as deployment) {
+    <a class="button" [routerLink]="[...scope.link, 'deployments', deployment]">Deployment <wa-icon name="external" [size]="16" /></a>
+  }
+</header>
+
+@if (loading()) { <wa-status-panel loadingLabel="Loading draft…" /> }
+@if (error()) { <p class="notice danger" role="alert">{{ error() }}</p> }
+@if (message()) { <p class="notice success" role="status">{{ message() }}</p> }
+@if (!loaded() && !loading()) { <button class="button" type="button" (click)="loadDraft()">Reload draft</button> }
+
+@if (loaded()) {
+  @if (conflict()) {
+    <section class="panel feature-card" aria-label="Revision conflict">
+      <h2>Review the server revision</h2>
+      <p>Your edits are still in this view. Compare the saved revision and check the exact agent pins before continuing.</p>
+      <button type="button" class="button" [disabled]="busy()" (click)="compareLatest()">Compare saved revision</button>
+      @if (latest(); as server) {
+        <details open><summary>Server revision {{ server.draft.revision }} @if (server.draft.archived) { · Archived }</summary>
+          <pre class="data-preview">{{ pretty(server.definition) }}</pre>
+        </details>
+        <div class="actions">
+          <button class="button primary" type="button" [disabled]="server.draft.archived || !canEdit()" (click)="resolveConflict(true)">Keep my edits</button>
+          <button class="button" type="button" (click)="resolveConflict(false)">Use server revision</button>
+        </div>
+      }
+    </section>
+  }
+
+  @if (kind() === 'workflow' && canEdit()) {
+    <section class="panel feature-card" aria-label="Workflow sources">
+      <h2>Workflow sources</h2>
+      <div class="field-actions">
+        <label>Catalog example
+          <select [value]="selectedExample()" [disabled]="busy()" (change)="selectedExample.set($any($event.target).value)">
+            <option value="">Choose an example</option>
+            @for (example of examples(); track example) { <option [value]="example">{{ example }}</option> }
+          </select>
+        </label>
+        <button class="button" type="button" [disabled]="!selectedExample() || busy()" (click)="loadExample()">Load example</button>
+      </div>
+      <details>
+        <summary>Import YAML</summary>
+        <label>Workflow YAML<textarea rows="7" spellcheck="false" [value]="workflowYaml()" [disabled]="busy()"
+          (input)="workflowYaml.set($any($event.target).value)"></textarea></label>
+        @for (yaml of agentYaml(); track $index; let index = $index) {
+          <div class="field-actions">
+            <label>Agent YAML {{ index + 1 }}<textarea rows="4" spellcheck="false" [value]="yaml" [disabled]="busy()"
+              (input)="setYaml(index, $any($event.target).value)"></textarea></label>
+            <button class="button" type="button" [disabled]="busy()" (click)="removeAgentYaml(index)">Remove agent YAML {{ index + 1 }}</button>
+          </div>
+        }
+        <div class="actions">
+          <button class="button" type="button" [disabled]="agentYaml().length >= 8 || busy()" (click)="addAgentYaml()">Add agent YAML</button>
+          <button class="button" type="button" [disabled]="!workflowYaml().trim() || busy()" (click)="importYaml()">Import definition</button>
+        </div>
+      </details>
+    </section>
+    @if (pendingAgents().length) {
+      <section class="panel feature-card" aria-label="Imported agents">
+        <h2>Imported agents</h2><p>Save each imported agent to pin its exact draft revision.</p>
+        <ul class="compact-list">
+          @for (agent of pendingAgents(); track agent.id) {
+            <li><strong>{{ agent.definition['name'] }}</strong><div class="actions">
+              <button class="button" type="button" [disabled]="busy()" (click)="saveImportedAgent(agent)">Save and pin {{ agent.definition['name'] }}</button>
+              <button class="button subtle" type="button" [disabled]="busy()" (click)="removeImportedAgent(agent.id)">Remove from import</button>
+            </div></li>
+          }
+        </ul>
+      </section>
+    }
+  }
+
+  <div class="feature-grid">
+    <section class="panel feature-card" aria-label="Draft definition">
+      <h2>Definition</h2>
+      <label>{{ kind() === 'workflow' ? 'Workflow JSON' : 'Agent JSON' }}
+        <textarea class="definition-input" rows="21" spellcheck="false" autocomplete="off" [readOnly]="!canEdit() || busy()"
+          [value]="text()" (input)="updateText($any($event.target).value)"></textarea>
+      </label>
+      <p>Change the definition version before publishing different content under the same name.</p>
+    </section>
+    @if (kind() === 'workflow') { <wa-workflow-topology [definition]="definition()" /> }
+  </div>
+
+  @if (kind() === 'workflow') {
+    <section class="panel feature-card" aria-label="Execution configuration">
+      <h2>Execution configuration</h2>
+      <div class="form-columns">
+        <label>Provider
+          <select [value]="settings().provider" [disabled]="!canEdit() || busy()" (change)="updateSettings({provider: $any($event.target).value})">
+            <option value="">Project default</option><option value="mock">Mock</option><option value="openai">OpenAI</option>
+            <option value="anthropic">Anthropic</option><option value="local">Local</option>
+          </select>
+        </label>
+        <label>Model version ID
+          <input type="text" list="draft-model-choices" [value]="settings().model" [readOnly]="!canEdit() || busy()"
+            (input)="updateSettings({model: $any($event.target).value})" autocomplete="off">
+          <datalist id="draft-model-choices">@for (item of modelChoices(); track item.id) { <option [value]="item.id">{{ item.model.provider }} · {{ item.model.model }}</option> }</datalist>
+        </label>
+      </div>
+      <p>The server resolves a built-in model when supported and checks the exact model entitlement during validation and publication.</p>
+      <h3>Agent revision pins</h3>
+      @if (settings().inlineAgents.length) { <p>This saved bundle includes {{ settings().inlineAgents.length }} embedded agent definitions.</p> }
+      @if (settings().pins.length) {
+        <ul class="compact-list">
+          @for (pin of settings().pins; track pin.id) {
+            <li>
+              <div><a [routerLink]="[...scope.link, 'agents', pin.id]" class="mono">{{ pin.id }}</a><small>Revision {{ pin.revision }}</small></div>
+              @if (canEdit()) { <button type="button" class="button subtle" [disabled]="busy()" (click)="removePin(pin.id)">Remove pin</button> }
+            </li>
+          }
+        </ul>
+      } @else { <p>No agent draft revisions are pinned.</p> }
+      @if (canEdit()) {
+        <div class="field-actions">
+          <label>Available agent draft
+            <select [disabled]="busy()" [value]="pinChoice()" (change)="pinChoice.set($any($event.target).value)">
+              <option value="">Choose a saved revision</option>
+              @for (agent of agentOptions(); track agent.id) { <option [value]="agent.id">{{ agent.name }} · revision {{ agent.revision }}</option> }
+            </select>
+          </label>
+          <button class="button" type="button" [disabled]="!pinChoice() || busy()" (click)="selectPin()">Pin selected revision</button>
+          <button class="button subtle" type="button" [disabled]="busy()" (click)="loadChoices()">Refresh choices</button>
+        </div>
+        @if (optionsNotice()) { <p role="status">{{ optionsNotice() }}</p> }
+        <details><summary>Pin by ID and revision</summary>
+          <div class="field-actions">
+            <label>Agent draft ID <input [value]="pinId()" (input)="pinId.set($any($event.target).value)" autocomplete="off"></label>
+            <label>Agent draft revision <input type="number" min="1" step="1" [value]="pinRevision()" (input)="pinRevision.set($any($event.target).value)"></label>
+            <button class="button" type="button" [disabled]="busy()" (click)="addExactPin()">Add exact pin</button>
+          </div>
+        </details>
+      }
+    </section>
+  }
+
+  @if (preview(); as result) {
+    <section class="panel feature-card" aria-label="Validation result">
+      <h2>Validation passed</h2>
+      <p>{{ result.nodes }} nodes · {{ result.modelCallLimit }} maximum model calls · {{ result.budgetLimit | currency:'USD' }} budget limit</p>
+      <p class="mono">{{ result.compilerVersion }} · {{ result.workflowVersionId }}</p>
+    </section>
+  }
+
+  <footer class="panel feature-card editor-actions">
+    <div class="actions">
+      @if (canEdit()) {
+        <button class="button primary" type="button" [disabled]="busy() || conflict() || !!pendingAgents().length || (!!current && !dirty())" (click)="save()">Save draft</button>
+        @if (current && kind() === 'workflow') {
+          <button class="button" type="button" [disabled]="busy() || dirty() || conflict()" (click)="validate()">Validate revision {{ current.revision }}</button>
+        }
+        @if (current) {
+          <button class="button subtle" type="button" [disabled]="busy() || dirty() || conflict()" (click)="confirmation.set('archive')">Archive draft</button>
+        }
+      }
+      @if (current && !current.archived && kind() === 'workflow' && scope.access.publish) {
+        <button class="button" type="button" [disabled]="busy() || dirty() || conflict()" (click)="confirmation.set('publish')">Publish revision {{ current.revision }}</button>
+      }
+      @if (busy()) { <span role="status">Sending request…</span> }
+      @else if (dirty() && canEdit()) { <span>Unsaved changes</span> }
+    </div>
+    @if (confirmation(); as action) {
+      <div class="confirm-box">
+        <p>{{ action === 'publish' ? 'Publish this saved workflow revision with the exact model and agent pins?' : 'Archive this draft revision?' }}</p>
+        <div class="actions">
+          <button type="button" class="button primary" [disabled]="busy() || dirty() || conflict()" (click)="action === 'publish' ? publish() : archive()">
+            {{ action === 'publish' ? 'Confirm publication' : 'Confirm archive' }}
+          </button>
+          <button type="button" class="button" (click)="confirmation.set(null)">Cancel</button>
+        </div>
+      </div>
+    }
+  </footer>
+}

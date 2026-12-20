@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><RootNamespace>WionAgent.Runtime.Infrastructure</RootNamespace><AssemblyName>WionAgent.Runtime.Infrastructure</AssemblyName></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Workflow/Workflow.Compiler/WionAgent.Workflow.Compiler.csproj" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../Runtime.Abstractions/WionAgent.Runtime.Abstractions.csproj" />
+    <PackageReference Include="Npgsql" />
+  </ItemGroup>
+</Project>

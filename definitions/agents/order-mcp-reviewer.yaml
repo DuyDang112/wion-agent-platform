@@ -1,0 +1,14 @@
+name: orders.mcp-reviewer
+version: 1
+kind: agent
+instruction: 'Review the admitted order using the registered lookup result and curated refund policy. Provide advice only; never execute a refund.'
+inputSchema: '{"type":"object","required":["orderId"],"properties":{"orderId":{"type":"string"}},"additionalProperties":false}'
+outputSchema: '{"type":"object","required":["decision","reason","citation"],"properties":{"decision":{"type":"string","enum":["eligible","ineligible","review"]},"reason":{"type":"string"},"citation":{"type":"string"}},"additionalProperties":false}'
+readOnly: true
+agentProfile:
+  requireCitation: true
+  readOnlyFunction: orders.mcp-lookup@1
+  knowledge:
+    - id: refund-policy
+      version: 1
+      text: 'A delivered order marked refundable can be considered for refund. An authorized human must review the decision; no refund is executed by the agent.'

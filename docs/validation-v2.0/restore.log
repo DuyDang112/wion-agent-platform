@@ -1,0 +1,24 @@
+  Determining projects to restore...
+  Restored /workspace/scratch/868d69314ac5/delivery/WionAgent.Platform.V2_0/src/BuildingBlocks/Infrastructure/WionAgent.BuildingBlocks.Infrastructure.csproj (in 106 ms).
+  Restored /workspace/scratch/868d69314ac5/delivery/WionAgent.Platform.V2_0/modules/Business.OrderManagement/WionAgent.Business.OrderManagement.csproj (in 6 ms).
+  Restored /workspace/scratch/868d69314ac5/delivery/WionAgent.Platform.V2_0/examples/OrderConnector.Api/WionAgent.Examples.OrderConnector.Api.csproj (in 1 ms).
+  Restored /workspace/scratch/868d69314ac5/delivery/WionAgent.Platform.V2_0/src/ExecutionPlane/Workers/Workflow.Worker/WionAgent.Workflow.Worker.csproj (in 56 ms).
+  Restored /workspace/scratch/868d69314ac5/delivery/WionAgent.Platform.V2_0/src/ExecutionPlane/Workers/Tool.Worker/WionAgent.Tool.Worker.csproj (in 5 ms).
+  Restored /workspace/scratch/868d69314ac5/delivery/WionAgent.Platform.V2_0/src/ExecutionPlane/Workers/DurableDispatch.Worker/WionAgent.DurableDispatch.Worker.csproj (in 4 ms).
+  Restored /workspace/scratch/868d69314ac5/delivery/WionAgent.Platform.V2_0/src/ExecutionPlane/Workers/Agent.Worker/WionAgent.Agent.Worker.csproj (in 14 ms).
+  Restored /workspace/scratch/868d69314ac5/delivery/WionAgent.Platform.V2_0/src/ControlPlane/ControlPlane.Api/WionAgent.ControlPlane.Api.csproj (in 21 ms).
+  Restored /workspace/scratch/868d69314ac5/delivery/WionAgent.Platform.V2_0/src/BuildingBlocks/Domain/WionAgent.BuildingBlocks.Domain.csproj (in 1 ms).
+  Restored /workspace/scratch/868d69314ac5/delivery/WionAgent.Platform.V2_0/src/BuildingBlocks/Application/WionAgent.BuildingBlocks.Application.csproj (in 1 ms).
+  Restored /workspace/scratch/868d69314ac5/delivery/WionAgent.Platform.V2_0/src/Workflow/Workflow.Compiler/WionAgent.Workflow.Compiler.csproj (in 1 ms).
+  Restored /workspace/scratch/868d69314ac5/delivery/WionAgent.Platform.V2_0/src/SDK/Business.Sdk/WionAgent.Business.Sdk.csproj (in 2 ms).
+  Restored /workspace/scratch/868d69314ac5/delivery/WionAgent.Platform.V2_0/src/ExecutionPlane/Workers/Activity.Worker/WionAgent.Activity.Worker.csproj (in 4 ms).
+  Restored /workspace/scratch/868d69314ac5/delivery/WionAgent.Platform.V2_0/src/ExecutionPlane/Runtime.Temporal/WionAgent.Runtime.Temporal.csproj (in 4 ms).
+  Restored /workspace/scratch/868d69314ac5/delivery/WionAgent.Platform.V2_0/tests/WionAgent.Workflow.UnitTests/WionAgent.Workflow.UnitTests.csproj (in 20 ms).
+  Restored /workspace/scratch/868d69314ac5/delivery/WionAgent.Platform.V2_0/src/Workflow/Workflow.Serialization/WionAgent.Workflow.Serialization.csproj (in 2 ms).
+  Restored /workspace/scratch/868d69314ac5/delivery/WionAgent.Platform.V2_0/src/Workflow/Workflow.Definitions/WionAgent.Workflow.Definitions.csproj (in 0.9 ms).
+  Restored /workspace/scratch/868d69314ac5/delivery/WionAgent.Platform.V2_0/src/ExecutionPlane/Runtime.MAF/WionAgent.Runtime.MAF.csproj (in 9 ms).
+  Restored /workspace/scratch/868d69314ac5/delivery/WionAgent.Platform.V2_0/src/ExecutionPlane/Runtime.Infrastructure/WionAgent.Runtime.Infrastructure.csproj (in 3 ms).
+  Restored /workspace/scratch/868d69314ac5/delivery/WionAgent.Platform.V2_0/tests/WionAgent.Runtime.UnitTests/WionAgent.Runtime.UnitTests.csproj (in 5 ms).
+  Restored /workspace/scratch/868d69314ac5/delivery/WionAgent.Platform.V2_0/tests/WionAgent.Execution.E2E.Tests/WionAgent.Execution.E2E.Tests.csproj (in 12 ms).
+  Restored /workspace/scratch/868d69314ac5/delivery/WionAgent.Platform.V2_0/src/ExecutionPlane/Runtime.Abstractions/WionAgent.Runtime.Abstractions.csproj (in 2 ms).
+  Restored /workspace/scratch/868d69314ac5/delivery/WionAgent.Platform.V2_0/src/ControlPlane/ControlPlane.Bootstrap/WionAgent.ControlPlane.Bootstrap.csproj (in 3 ms).

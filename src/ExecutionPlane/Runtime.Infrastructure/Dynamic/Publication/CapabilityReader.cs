@@ -1,0 +1,42 @@
+using System.Text.Json;
+using Npgsql;
+using WionAgent.BuildingBlocks.Domain;
+using WionAgent.Workflow.Definitions;
+
+namespace WionAgent.Runtime.Infrastructure.Dynamic;
+
+internal static class CapabilityReader
+{
+    internal static Task<CapabilityDefinition?> ReadFunctionAsync(NpgsqlConnection c, NpgsqlTransaction? tx,
+        ProjectScope project, CompiledNode node, CancellationToken ct) =>
+        node is { Type: "agent", FunctionVersionId: not null, FunctionDigest: not null }
+            ? ReadAsync(c, tx, project, node with
+            {
+                Type = "tool", CapabilityVersionId = node.FunctionVersionId,
+                CapabilityDigest = node.FunctionDigest, MutationApproval = null
+            }, ct)
+            : Task.FromResult<CapabilityDefinition?>(null);
+
+    internal static async Task<CapabilityDefinition?> ReadAsync(NpgsqlConnection c, NpgsqlTransaction? tx,
+        ProjectScope project, CompiledNode node, CancellationToken ct)
+    {
+        if (!node.IsExecutable || node.CapabilityVersionId is not { } id) return null;
+        await using var cmd = Db.Command(c, tx, project, Guid.Empty, """
+            SELECT canonical_json,digest FROM execution.published_versions
+            WHERE org=@org AND project=@project AND version_id=@id AND kind='capability'
+            """, ("id", id));
+        await using var row = await cmd.ExecuteReaderAsync(ct);
+        if (!await row.ReadAsync(ct)) return null;
+        string raw = row.GetString(0);
+        if (row.GetString(1) != node.CapabilityDigest || DefinitionContent.Digest(raw) != node.CapabilityDigest ||
+            DefinitionContent.Id(raw) != id) return null;
+        try
+        {
+            var value = JsonSerializer.Deserialize<CapabilityDefinition>(raw);
+            return value is not null && DefinitionContent.Encode(value) == raw &&
+                value.Kind == node.Type && value.ReadOnly == (node.MutationApproval is null) &&
+                (value.ReadOnly || node.Type == "tool") ? value : null;
+        }
+        catch (JsonException) { return null; }
+    }
+}

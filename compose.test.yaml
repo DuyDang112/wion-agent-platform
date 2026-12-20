@@ -1,0 +1,26 @@
+# Disposable, separate E2E infrastructure. Never point E2E at production.
+name: wionagent-v20-e2e
+services:
+  postgres:
+    image: postgres:17.4
+    environment:
+      POSTGRES_DB: wionagent_e2e
+      POSTGRES_USER: wion
+      POSTGRES_PASSWORD: wion-test-local
+    ports:
+      - "127.0.0.1:55434:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U wion -d wionagent_e2e"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+  temporal:
+    image: temporalio/temporal:1.9.1
+    command: ["server", "start-dev", "--ip", "0.0.0.0", "--headless"]
+    ports:
+      - "127.0.0.1:57235:7233"
+    healthcheck:
+      test: ["CMD", "temporal", "operator", "cluster", "health", "--address", "127.0.0.1:7233"]
+      interval: 3s
+      timeout: 5s
+      retries: 30

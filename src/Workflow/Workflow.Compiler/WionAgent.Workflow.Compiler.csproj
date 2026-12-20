@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><RootNamespace>WionAgent.Workflow.Compiler</RootNamespace><AssemblyName>WionAgent.Workflow.Compiler</AssemblyName></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Workflow.Definitions/WionAgent.Workflow.Definitions.csproj" />
+  </ItemGroup>
+</Project>

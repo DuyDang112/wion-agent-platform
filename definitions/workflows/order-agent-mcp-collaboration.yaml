@@ -1,0 +1,24 @@
+apiVersion: wionagent.io/v1
+name: order-agent-mcp-collaboration
+version: 1
+entrypoint: review
+inputSchema: '{"type":"object","required":["orderId"],"properties":{"orderId":{"type":"string"}},"additionalProperties":false}'
+maxModelCalls: 3
+maxCostUsd: 1
+nodes:
+  - id: review
+    type: agent
+    uses: orders.mcp-reviewer@1
+    inputFrom: input
+    timeoutSeconds: 40
+    next: verify
+  - id: verify
+    type: agent
+    uses: orders.grounded-verifier@1
+    inputFrom: input
+    memoryFrom: [review]
+    next: done
+  - id: done
+    type: end
+    inputFrom: verify
+    outcome: reviewed

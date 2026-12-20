@@ -1,0 +1,89 @@
+# TEMPLATE: replace registry/digest, existing Secret, namespace, resources and labels before applying.
+# Duplicate per worker type and shard, with a unique Deployment/HPA and matching image/token.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wionagent-agent-shard-0
+  namespace: wionagent
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: wionagent-agent, shard: "0"}
+  template:
+    metadata:
+      labels: {app: wionagent-agent, shard: "0", component: worker}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: worker
+          image: registry.example.invalid/wionagent/agent:v2.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          ports:
+            - {name: ops, containerPort: 8081}
+          env:
+            - {name: WION_PRODUCTION, value: "true"}
+            - {name: WION_WORKER_MODE, value: shared}
+            - {name: WION_WORKER_SHARD_COUNT, value: "1"}
+            - {name: WION_WORKER_SHARD_INDEX, value: "0"}
+            - {name: WION_WORKER_PROBE_PORT, value: "8081"}
+            - {name: TEMPORAL_TLS, value: "true"}
+            - {name: WION_ALLOW_SHARED_OPENAI_KEY, value: "false"}
+            - {name: WION_ENABLE_OPENAI, value: "true"}
+            - {name: WION_MODEL_HOST_CONCURRENCY, value: "8"}
+            - {name: WION_MODEL_PROJECT_CONCURRENCY, value: "2"}
+          envFrom:
+            - secretRef: {name: wionagent-agent-config}
+          resources:
+            requests: {cpu: 250m, memory: 256Mi}
+            limits: {cpu: "2", memory: 1Gi}
+          startupProbe:
+            httpGet: {path: /healthz, port: ops}
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:
+            httpGet: {path: /readyz, port: ops}
+            periodSeconds: 5
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: {path: /healthz, port: ops}
+            periodSeconds: 10
+            failureThreshold: 3
+          volumeMounts:
+            - {name: temporary, mountPath: /tmp}
+      volumes:
+        - {name: temporary, emptyDir: {}}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: wionagent-agent-shard-0
+  namespace: wionagent
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: wionagent-agent-shard-0}
+  minReplicas: 2
+  maxReplicas: 8
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: {type: Utilization, averageUtilization: 65}
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: wionagent-agent-shard-0
+  namespace: wionagent
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {app: wionagent-agent, shard: "0"}

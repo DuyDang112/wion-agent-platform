@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><RootNamespace>WionAgent.ControlPlane.Bootstrap</RootNamespace></PropertyGroup>
+  <ItemGroup><ProjectReference Include="../../ExecutionPlane/Runtime.Infrastructure/WionAgent.Runtime.Infrastructure.csproj" /></ItemGroup>
+</Project>

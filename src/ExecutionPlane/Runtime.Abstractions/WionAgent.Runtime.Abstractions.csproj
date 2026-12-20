@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><RootNamespace>WionAgent.Runtime.Abstractions</RootNamespace><AssemblyName>WionAgent.Runtime.Abstractions</AssemblyName></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Workflow/Workflow.Definitions/WionAgent.Workflow.Definitions.csproj" />
+<ProjectReference Include="../../BuildingBlocks/Application/WionAgent.BuildingBlocks.Application.csproj" />
+  </ItemGroup>
+</Project>

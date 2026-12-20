@@ -1,0 +1,45 @@
+apiVersion: wionagent.io/v1
+name: refund-multi-agent
+version: 1
+entrypoint: lookup
+inputSchema: '{"type":"object","required":["orderId"],"properties":{"orderId":{"type":"string"}},"additionalProperties":false}'
+maxModelCalls: 2
+maxCostUsd: 1
+nodes:
+  - id: lookup
+    type: activity
+    uses: orders.lookup@1
+    inputFrom: input
+    next: advice
+  - id: advice
+    type: agent
+    uses: orders.refund-advisor@1
+    inputFrom: lookup
+    next: review-advice
+  - id: review-advice
+    type: agent
+    uses: orders.refund-reviewer@1
+    inputFrom: lookup
+    next: route
+  - id: route
+    type: switch
+    inputFrom: review-advice
+    field: decision
+    cases:
+      - value: eligible
+        target: eligible
+      - value: ineligible
+        target: ineligible
+    default: review
+  - id: eligible
+    type: end
+    inputFrom: review-advice
+    outcome: eligible
+  - id: ineligible
+    type: end
+    inputFrom: review-advice
+    outcome: ineligible
+  - id: review
+    type: end
+    inputFrom: review-advice
+    outcome: requires-review

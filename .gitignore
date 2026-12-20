@@ -1,0 +1,17 @@
+**/bin/
+**/obj/
+.vs/
+.idea/
+.env
+.env.*
+!.env.example
+*.user
+TestResults/
+/artifacts/
+__pycache__/
+*.pyc
+**/node_modules/
+**/.angular/
+src/IdentityPlane/Identity.Web/dist/
+src/ControlPlane/ControlPlane.Web/dist/
+src/IdentityPlane/Identity.Api/wwwroot/identity/

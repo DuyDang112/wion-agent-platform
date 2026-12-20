@@ -1,0 +1,38 @@
+# Use with compose.yaml and compose.identity.yaml in a fresh development project.
+services:
+  erp-demo:
+    build:
+      context: .
+      target: erp
+    environment:
+      ASPNETCORE_URLS: "http://0.0.0.0:8080"
+      ERP_MCP_DEVELOPMENT: "true"
+      ERP_MCP_ISSUER: "http://127.0.0.1:8092/"
+      ERP_MCP_INTROSPECTION_ENDPOINT: "http://identity-api:8080/connect/introspect"
+      ERP_MCP_INTROSPECTION_SECRET: "${WION_ERP_INTROSPECTION_SECRET:-local-only-erp-introspection-secret-01}"
+    ports: ["127.0.0.1:8093:8080"]
+    depends_on:
+      - identity-api
+  control-plane-api:
+    environment:
+      WION_AUTH_MODE: "oidc"
+      WION_OIDC_AUTHORITY: "http://127.0.0.1:8092/"
+      WION_OIDC_AUDIENCE: "wionagent-api"
+      WION_OIDC_DEVELOPMENT: "true"
+      WION_OIDC_OPENIDDICT: "true"
+      WION_OIDC_DEVELOPMENT_BACKCHANNEL: "http://identity-api:8080/"
+      WION_OIDC_INTROSPECTION_SECRET: "${WION_API_INTROSPECTION_SECRET:-local-only-api-introspection-secret-01}"
+      WION_PLATFORM_ADMIN_SUBJECTS: "${WION_IDENTITY_SEED_SUBJECT:-local:platform-admin}"
+      WION_MCP_ENDPOINTS: "http://connector-demo:8080/mcp;http://erp-demo:8080/mcp"
+      WION_MCP_TOKEN_ENDPOINTS: "http://identity-api:8080/connect/token"
+      WION_MCP_CLIENT_CREDENTIAL_ROUTES: "http://erp-demo:8080/mcp|http://identity-api:8080/connect/token"
+  agent-worker:
+    environment:
+      WION_MCP_ENDPOINTS: "http://connector-demo:8080/mcp;http://erp-demo:8080/mcp"
+      WION_MCP_TOKEN_ENDPOINTS: "http://identity-api:8080/connect/token"
+      WION_MCP_CLIENT_CREDENTIAL_ROUTES: "http://erp-demo:8080/mcp|http://identity-api:8080/connect/token"
+  tool-worker:
+    environment:
+      WION_MCP_ENDPOINTS: "http://connector-demo:8080/mcp;http://erp-demo:8080/mcp"
+      WION_MCP_TOKEN_ENDPOINTS: "http://identity-api:8080/connect/token"
+      WION_MCP_CLIENT_CREDENTIAL_ROUTES: "http://erp-demo:8080/mcp|http://identity-api:8080/connect/token"

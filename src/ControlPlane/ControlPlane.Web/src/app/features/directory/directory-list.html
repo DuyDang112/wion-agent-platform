@@ -1,0 +1,39 @@
+@let result = state();
+@switch (result.status) {
+  @case ('loading') { <wa-status-panel loadingLabel="Loading directory…" /> }
+  @case ('error') { <wa-status-panel [reason]="result.reason" (retry)="retry()" /> }
+  @case ('ready') {
+    <section class="panel directory" [attr.aria-label]="orgId() ? 'Projects' : 'Organizations'">
+      @if (result.value.length === 0) {
+        <div class="directory-empty">
+          <span class="icon-tile"><wa-icon [name]="orgId() ? 'folder' : 'building'" /></span>
+          <h3>{{ orgId() ? 'No projects here' : 'No organizations yet' }}</h3>
+          <p>{{ offset() > 0 ? 'No entries remain on this page.' : emptyMessage() }}</p>
+        </div>
+      } @else {
+        <ul class="directory-entries">
+          @for (entry of result.value.slice(0, pageSize); track entry.id) {
+            <li>
+              <a [routerLink]="route(entry)" class="directory-row">
+                <span class="icon-tile"><wa-icon [name]="orgId() ? 'folder' : 'building'" /></span>
+                <span class="entry-name"><strong>{{ entry.name }}</strong><small>Created {{ entry.createdAt | date:'mediumDate' }}</small></span>
+                <wa-icon name="arrowRight" [size]="17" />
+              </a>
+            </li>
+          }
+        </ul>
+      }
+      @if (offset() > 0 || result.value.length > pageSize) {
+        <footer class="directory-footer">
+          <span>Page {{ offset() / pageSize + 1 }}</span>
+          <div class="actions">
+            <button type="button" class="icon-button" aria-label="Previous page" [disabled]="offset() === 0"
+              (click)="offset.set(offset() - pageSize)"><wa-icon name="previous" [size]="17" /></button>
+            <button type="button" class="icon-button" aria-label="Next page" [disabled]="result.value.length <= pageSize || offset() + pageSize > 10000"
+              (click)="offset.set(offset() + pageSize)"><wa-icon name="next" [size]="17" /></button>
+          </div>
+        </footer>
+      }
+    </section>
+  }
+}

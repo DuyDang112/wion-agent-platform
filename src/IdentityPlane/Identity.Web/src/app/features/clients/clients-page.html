@@ -1,0 +1,100 @@
+<header class="page-heading">
+  <div><h1>OAuth clients</h1><p class="page-subtitle">Review registered applications and manage machine credentials.</p></div>
+  <button class="button primary" type="button" (click)="open()"><wa-icon name="plus" /> Register client</button>
+</header>
+@if (notice()) { <p class="notice success" role="status">{{ notice() }}</p> }
+@if (directory.error()) { <p class="notice danger" role="alert">{{ directory.error() }}</p> }
+<section class="panel directory" aria-label="OAuth client directory" [attr.aria-busy]="directory.loading()">
+  <wa-directory-tools placeholder="Search by client ID" [loading]="directory.loading()"
+    (search)="directory.search($event)" (refresh)="directory.load()" />
+  @if (directory.result(); as result) {
+    <div class="table-wrap" tabindex="0" role="region" aria-label="OAuth client records">
+      <table>
+        <thead><tr><th scope="col">Client ID</th><th scope="col">Type</th><th scope="col">Scope</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+        <tbody>
+          @for (client of result.items; track client.clientId) {
+            <tr>
+              <td><button class="text-button record-title wrap-id" type="button" (click)="open(client, 'details')">
+                <span class="icon-tile client-icon"><wa-icon name="key" [size]="16" /></span><strong>{{ client.clientId }}</strong>
+              </button></td>
+              <td><span class="type-label">{{ kinds[client.kind] }}</span></td>
+              <td class="mono wrap-id">{{ client.scope ?? '—' }}</td>
+              <td><span class="status" [class.active]="client.enabled">{{ client.enabled ? 'Registered' : 'Revoked' }}</span></td>
+              <td><div class="row-actions">
+                @if (client.kind === 'managed' && client.enabled) {
+                  <button class="button secondary compact" type="button" (click)="open(client, 'rotate')">Rotate</button>
+                  <button class="button secondary compact" type="button" (click)="open(client, 'revoke')">Revoke</button>
+                }
+              </div></td>
+            </tr>
+          } @empty {
+            <tr><td colspan="5" class="empty-state">No OAuth clients match this search.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <wa-page-controls [page]="result.page" [hasNext]="result.hasNext" [loading]="directory.loading()" (change)="directory.load($event)" />
+  } @else if (directory.loading()) {
+    <p class="empty-state" role="status">Loading OAuth clients…</p>
+  }
+</section>
+
+@let selected = selection();
+<wa-dialog [title]="title()" [busy]="saving()" (closed)="clear()">
+  @if (error()) { <p class="notice danger" role="alert">{{ error() }}</p> }
+  @if (secret(); as issued) {
+    <p class="dialog-copy">Copy this secret for <strong class="wrap-id">{{ issued.clientId }}</strong> before closing. It is shown once.</p>
+    <label>Client secret <input class="mono" [value]="issued.secret" readonly autocomplete="off" spellcheck="false"></label>
+    @if (copyStatus()) { <p role="status" class="field-hint">{{ copyStatus() }}</p> }
+    <div class="dialog-actions">
+      <button class="button secondary" type="button" (click)="copy()"><wa-icon name="copy" [size]="17" /> Copy secret</button>
+      <button class="button primary" type="button" [disabled]="saving()" (click)="close()">Done</button>
+    </div>
+  } @else if (selected) {
+    @if (selected.action === 'details') {
+      <dl class="details">
+        <div><dt>Client ID</dt><dd class="mono">{{ selected.client.clientId }}</dd></div>
+        <div><dt>Type</dt><dd>{{ kinds[selected.client.kind] }}</dd></div>
+        <div><dt>Status</dt><dd>{{ selected.client.enabled ? 'Registered' : 'Revoked' }}</dd></div>
+        @if (selected.client.organizationId) {
+          <div><dt>Organization</dt><dd class="mono">{{ selected.client.organizationId }}</dd></div>
+          <div><dt>Project</dt><dd class="mono">{{ selected.client.projectId }}</dd></div>
+          <div><dt>Scope</dt><dd class="mono">{{ selected.client.scope }}</dd></div>
+          <div><dt>Audience</dt><dd class="mono">{{ selected.client.audience }}</dd></div>
+        }
+        @if (selected.client.revision) { <div><dt>Revision</dt><dd>{{ selected.client.revision }}</dd></div> }
+      </dl>
+    } @else {
+      <p class="dialog-copy"><strong class="wrap-id">{{ selected.client.clientId }}</strong><br>
+        @if (selected.action === 'rotate') { This replaces the current secret and revokes the client’s issued tokens. }
+        @else { This disables further issuance and revokes the client’s issued tokens. }
+      </p>
+      <div class="dialog-actions">
+        <button class="button secondary" type="button" [disabled]="saving()" (click)="close()">Cancel</button>
+        <button class="button destructive" type="button" [disabled]="saving()" (click)="save()">{{ saving() ? 'Saving…' : title() }}</button>
+      </div>
+    }
+  } @else {
+    <form class="form-stack" [formGroup]="form" (ngSubmit)="save()">
+      <label>Client ID <input formControlName="clientId" placeholder="erp-order-reader" maxlength="128" required></label>
+      <div class="form-grid">
+        <label>Organization ID <input formControlName="organizationId" placeholder="Organization UUID" maxlength="36" required></label>
+        <label>Project ID <input formControlName="projectId" placeholder="Project UUID" maxlength="36" required></label>
+      </div>
+      <div class="form-grid">
+        <div class="select-field">
+          <label for="client-scope">Scope</label>
+          <select id="client-scope" formControlName="scope" required>
+            <option value="">Select a scope</option>
+            @for (scope of scopes(); track scope) { <option [value]="scope">{{ scope }}</option> }
+          </select>
+        </div>
+        <label>Audience <input formControlName="audience" placeholder="wionagent-erp" maxlength="512" required></label>
+      </div>
+      <div class="dialog-actions">
+        <button class="button secondary" type="button" [disabled]="saving()" (click)="close()">Cancel</button>
+        <button class="button primary" type="submit" [disabled]="form.invalid || saving()">{{ saving() ? 'Registering…' : 'Register client' }}</button>
+      </div>
+    </form>
+  }
+</wa-dialog>

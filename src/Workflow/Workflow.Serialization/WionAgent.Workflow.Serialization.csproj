@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><RootNamespace>WionAgent.Workflow.Serialization</RootNamespace><AssemblyName>WionAgent.Workflow.Serialization</AssemblyName></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Workflow.Definitions/WionAgent.Workflow.Definitions.csproj" />
+    <PackageReference Include="YamlDotNet" />
+  </ItemGroup>
+</Project>

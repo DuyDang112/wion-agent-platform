@@ -1,0 +1,179 @@
+# Keep the existing project name so v1.9 named volumes are not silently replaced.
+name: wionagent-execution-v18
+x-worker: &worker
+  environment: &worker-env
+    WION_CONNECTION: "Host=postgres;Port=5432;Database=wionagent;Username=wion_runtime;Password=wion-runtime-local;Maximum Pool Size=16;Timeout=5;Command Timeout=5"
+    WION_WORKER_MODE: shared
+    WION_WORKER_SHARD_COUNT: "${WION_WORKER_SHARD_COUNT:-1}"
+    WION_WORKER_SHARD_INDEX: "${WION_WORKER_SHARD_INDEX:-0}"
+    WION_WORKER_PROBE_PORT: "8081"
+    TEMPORAL_ADDRESS: temporal:7233
+    TEMPORAL_NAMESPACE: default
+    WION_ARTIFACT_KEY_BASE64: "${WION_ARTIFACT_KEY_BASE64:-AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=}"
+    WION_ARTIFACT_KEY_ID: "${WION_ARTIFACT_KEY_ID:-local-v1}"
+    WION_CREDENTIAL_KEY_BASE64: "${WION_CREDENTIAL_KEY_BASE64:-ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8=}"
+    WION_CREDENTIAL_KEY_ID: "${WION_CREDENTIAL_KEY_ID:-v1}"
+    WION_MCP_ALLOW_LOOPBACK_HTTP: "${WION_MCP_ALLOW_LOOPBACK_HTTP:-true}"
+    WION_MCP_ENDPOINTS: "${WION_MCP_ENDPOINTS:-http://connector-demo:8080/mcp}"
+    WION_MCP_TOKEN_ENDPOINTS: "${WION_MCP_TOKEN_ENDPOINTS:-}"
+    WION_MCP_CLIENT_CREDENTIAL_ROUTES: "${WION_MCP_CLIENT_CREDENTIAL_ROUTES:-}"
+    WION_MCP_AUTHORIZATION_ENDPOINTS: "${WION_MCP_AUTHORIZATION_ENDPOINTS:-}"
+    WION_MCP_REDIRECT_URIS: "${WION_MCP_REDIRECT_URIS:-}"
+    WION_MCP_OAUTH_ROUTES: "${WION_MCP_OAUTH_ROUTES:-}"
+    WION_MCP_PRIVATE_HOSTS: "${WION_MCP_PRIVATE_HOSTS:-}"
+  depends_on:
+    postgres:
+      condition: service_healthy
+    temporal:
+      condition: service_healthy
+    bootstrap:
+      condition: service_completed_successfully
+  restart: on-failure
+  stop_grace_period: 45s
+services:
+  postgres:
+    image: postgres:17.4
+    environment:
+      POSTGRES_DB: wionagent
+      POSTGRES_USER: wion
+      POSTGRES_PASSWORD: wion-local-only
+    volumes:
+      - ./deploy/postgres:/docker-entrypoint-initdb.d:ro
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      # Check schema, not just the temporary init server.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U wion -d wionagent && psql -U wion -d wionagent -Atc \"select to_regclass('execution.platform_model_catalog') is not null and to_regclass('execution.organization_model_providers') is not null\" | grep -qx t"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+  temporal:
+    image: temporalio/temporal:1.9.1
+    command: ["server", "start-dev", "--ip", "0.0.0.0", "--db-filename", "/data/temporal.db"]
+    # The local dev container owns the named SQLite volume.
+    user: "0:0"
+    volumes:
+      - temporal-data:/data
+    ports:
+      - "127.0.0.1:7233:7233"
+      - "127.0.0.1:8233:8233"
+    healthcheck:
+      test: ["CMD", "temporal", "operator", "cluster", "health", "--address", "127.0.0.1:7233"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  bootstrap:
+    build:
+      context: .
+      target: bootstrap
+    image: wionagent/bootstrap-v21:local
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *worker-env
+      WION_BOOTSTRAP_LOCAL_MEMBERS: "${WION_BOOTSTRAP_LOCAL_MEMBERS:-true}"
+      WION_BOOTSTRAP_ADMIN_SUBJECT: "${WION_BOOTSTRAP_ADMIN_SUBJECT:-}"
+      WION_ADMIN_CONNECTION: "Host=postgres;Port=5432;Database=wionagent;Username=wion;Password=wion-local-only"
+      WION_AGENT_TOKEN: "${WION_AGENT_TOKEN:-local-agent-token-change-me-01}"
+      WION_TOOL_TOKEN: "${WION_TOOL_TOKEN:-local-tool-token-change-me-01}"
+      WION_ACTIVITY_TOKEN: "${WION_ACTIVITY_TOKEN:-local-activity-token-change-me-01}"
+      WION_WORKFLOW_TOKEN: "${WION_WORKFLOW_TOKEN:-local-workflow-token-change-me-01}"
+      WION_OPERATOR_TOKEN: "${WION_OPERATOR_TOKEN:-local-operator-token-change-me-01}"
+      WION_DISPATCH_TOKEN: "${WION_DISPATCH_TOKEN:-local-dispatch-token-change-me-01}"
+  workflow-worker:
+    <<: *worker
+    build:
+      context: .
+      target: workflow
+    image: wionagent/workflow-v21:local
+    environment:
+      <<: *worker-env
+      WION_WORKFLOW_TOKEN: "${WION_WORKFLOW_TOKEN:-local-workflow-token-change-me-01}"
+  durable-dispatch-worker:
+    <<: *worker
+    build:
+      context: .
+      target: dispatch
+    image: wionagent/dispatch-v21:local
+    environment:
+      <<: *worker-env
+      WION_DISPATCH_TOKEN: "${WION_DISPATCH_TOKEN:-local-dispatch-token-change-me-01}"
+  agent-worker:
+    <<: *worker
+    build:
+      context: .
+      target: agent
+    image: wionagent/agent-v21:local
+    environment:
+      <<: *worker-env
+      WION_AGENT_TOKEN: "${WION_AGENT_TOKEN:-local-agent-token-change-me-01}"
+      WION_ENABLE_OPENAI: "${WION_ENABLE_OPENAI:-false}"
+      WION_ENABLE_ANTHROPIC: "${WION_ENABLE_ANTHROPIC:-false}"
+      WION_LOCAL_LLM_ENDPOINT: "${WION_LOCAL_LLM_ENDPOINT:-}"
+      WION_CREDENTIAL_KEY_BASE64: "${WION_CREDENTIAL_KEY_BASE64:-ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8=}"
+      WION_CREDENTIAL_KEY_ID: "${WION_CREDENTIAL_KEY_ID:-v1}"
+      WION_CONNECTOR_BASE_URL: "${WION_CONNECTOR_BASE_URL:-http://connector-demo:8080}"
+      WION_ALLOW_LOCAL_HTTP: "${WION_ALLOW_LOCAL_HTTP:-true}"
+      WION_CONNECTOR_TOKEN: "${WION_CONNECTOR_TOKEN:-}"
+      WION_MOCK_FAULT: "${WION_MOCK_FAULT:-}"
+  tool-worker:
+    <<: *worker
+    build:
+      context: .
+      target: tool
+    image: wionagent/tool-v21:local
+    environment:
+      <<: *worker-env
+      WION_TOOL_TOKEN: "${WION_TOOL_TOKEN:-local-tool-token-change-me-01}"
+      WION_CONNECTOR_BASE_URL: "${WION_CONNECTOR_BASE_URL:-http://connector-demo:8080}"
+      WION_ALLOW_LOCAL_HTTP: "${WION_ALLOW_LOCAL_HTTP:-true}"
+      WION_ENABLE_MUTATIONS: "${WION_ENABLE_MUTATIONS:-false}"
+      WION_CONNECTOR_TOKEN: "${WION_CONNECTOR_TOKEN:-}"
+  connector-demo:
+    build:
+      context: .
+      target: connector
+    image: wionagent/connector-demo-v21:local
+    environment:
+      ASPNETCORE_URLS: "http://0.0.0.0:8080"
+    restart: on-failure
+  activity-worker:
+    <<: *worker
+    build:
+      context: .
+      target: activity
+    image: wionagent/activity-v21:local
+    environment:
+      <<: *worker-env
+      WION_ACTIVITY_TOKEN: "${WION_ACTIVITY_TOKEN:-local-activity-token-change-me-01}"
+  control-plane-api:
+    <<: *worker
+    build:
+      context: .
+      target: control
+    image: wionagent/control-v21:local
+    ports:
+      - "127.0.0.1:8090:8080"
+    environment:
+      <<: *worker-env
+      ASPNETCORE_URLS: "http://0.0.0.0:8080"
+      WION_CONTROL_CONNECTION: "Host=postgres;Port=5432;Database=wionagent;Username=wion_control;Password=wion-control-local;Maximum Pool Size=16;Timeout=5;Command Timeout=5"
+      WION_CREDENTIAL_KEY_BASE64: "${WION_CREDENTIAL_KEY_BASE64:-ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8=}"
+      WION_CREDENTIAL_KEY_ID: "${WION_CREDENTIAL_KEY_ID:-v1}"
+      WION_OPERATOR_TOKEN: "${WION_OPERATOR_TOKEN:-local-operator-token-change-me-01}"
+      WION_AUTH_MODE: "${WION_AUTH_MODE:-local}"
+      WION_METRICS_ENABLED: "${WION_METRICS_ENABLED:-true}"
+      WION_SWAGGER_ENABLED: "${WION_SWAGGER_ENABLED:-true}"
+      WION_API_PLATFORM_ADMIN_TOKEN: "${WION_API_PLATFORM_ADMIN_TOKEN:-local-api-platform-admin-token-change-me-01}"
+      WION_API_READER_TOKEN: "${WION_API_READER_TOKEN:-local-api-reader-token-change-me-01}"
+      WION_API_EDITOR_TOKEN: "${WION_API_EDITOR_TOKEN:-local-api-editor-token-change-me-01}"
+      WION_API_PUBLISHER_TOKEN: "${WION_API_PUBLISHER_TOKEN:-local-api-publisher-token-change-me-01}"
+      WION_API_OPERATOR_TOKEN: "${WION_API_OPERATOR_TOKEN:-local-api-operator-token-change-me-01}"
+      WION_OIDC_AUTHORITY: "${WION_OIDC_AUTHORITY:-}"
+      WION_OIDC_OPENIDDICT: "${WION_OIDC_OPENIDDICT:-false}"
+      WION_OIDC_INTROSPECTION_SECRET: "${WION_OIDC_INTROSPECTION_SECRET:-}"
+      WION_PLATFORM_ADMIN_SUBJECTS: "${WION_PLATFORM_ADMIN_SUBJECTS:-}"
+      WION_OIDC_AUDIENCE: "${WION_OIDC_AUDIENCE:-}"
+volumes:
+  postgres-data:
+  temporal-data:

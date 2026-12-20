@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><RootNamespace>WionAgent.Agent.Worker</RootNamespace><AssemblyName>WionAgent.Agent.Worker</AssemblyName><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../../Runtime.MAF/WionAgent.Runtime.MAF.csproj" />
+    <ProjectReference Include="../../Runtime.Infrastructure/WionAgent.Runtime.Infrastructure.csproj" />
+    <ProjectReference Include="../../Runtime.Temporal/WionAgent.Runtime.Temporal.csproj" />
+  </ItemGroup>
+</Project>

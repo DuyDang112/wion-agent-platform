@@ -1,0 +1,41 @@
+apiVersion: wionagent.io/v1
+version: 1
+inputSchema: '{"type":"object","required":["orderId"],"properties":{"orderId":{"type":"string"}},"additionalProperties":false}'
+maxModelCalls: 0
+maxCostUsd: 0
+name: order-approval-mutation
+entrypoint: lookup
+nodes:
+- id: lookup
+  type: tool
+  uses: orders.http-lookup@1
+  inputFrom: input
+  next: gate
+- id: gate
+  type: approval
+  inputFrom: input
+  approvalTimeoutSeconds: 120
+  cases:
+  - value: approve
+    target: record
+  - value: reject
+    target: rejected
+  default: expired
+- id: record
+  type: tool
+  uses: orders.record-review@1
+  inputFrom: input
+  mutationApproval: gate
+  next: recorded
+- id: recorded
+  type: end
+  inputFrom: record
+  outcome: recorded
+- id: rejected
+  type: end
+  inputFrom: lookup
+  outcome: rejected
+- id: expired
+  type: end
+  inputFrom: lookup
+  outcome: expired

@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><RootNamespace>WionAgent.Workflow.Definitions</RootNamespace><AssemblyName>WionAgent.Workflow.Definitions</AssemblyName></PropertyGroup>
+  <ItemGroup>
+  </ItemGroup>
+</Project>

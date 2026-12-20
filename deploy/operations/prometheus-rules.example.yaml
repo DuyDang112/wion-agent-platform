@@ -1,0 +1,27 @@
+# Example thresholds; tune after load tests. Label job names in scrape configuration.
+groups:
+  - name: wionagent-execution
+    rules:
+      - alert: WionAgentWorkerNotReady
+        expr: wionagent_worker_ready{job="wionagent-worker"} == 0
+        for: 2m
+        labels: {severity: warning}
+        annotations: {summary: "Assignment/dispatch cycle not ready"}
+      - alert: WionAgentWorkerScrapeDown
+        expr: up{job="wionagent-worker"} == 0
+        for: 2m
+        labels: {severity: warning}
+        annotations: {summary: "Worker monitoring target unavailable"}
+      - alert: WionAgentUnknownModelOutcome
+        expr: sum(increase(wionagent_operations_total{operation="model_unknown"}[5m])) > 0
+        labels: {severity: warning}
+        annotations: {summary: "Inspect pending model receipts; do not blindly redispatch"}
+      - alert: WionAgentDeadDispatch
+        expr: sum(increase(wionagent_operations_total{operation="dispatch_dead"}[5m])) > 0
+        labels: {severity: critical}
+        annotations: {summary: "Outbox delivery window exhausted; reconcile engine state"}
+      - alert: WionAgentApiErrors
+        expr: sum(rate(wionagent_operations_total{operation="http_error"}[5m])) / clamp_min(sum(rate(wionagent_operations_total{operation=~"http_.*"}[5m])), 0.01) > 0.02
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: "API error ratio exceeds starting threshold"}

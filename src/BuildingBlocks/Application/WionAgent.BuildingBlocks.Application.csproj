@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><RootNamespace>WionAgent.BuildingBlocks.Application</RootNamespace><AssemblyName>WionAgent.BuildingBlocks.Application</AssemblyName></PropertyGroup>
+  <ItemGroup>
+<ProjectReference Include="../Domain/WionAgent.BuildingBlocks.Domain.csproj" />
+  </ItemGroup>
+</Project>

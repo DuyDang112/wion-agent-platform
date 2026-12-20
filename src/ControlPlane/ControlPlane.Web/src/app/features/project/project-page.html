@@ -1,0 +1,69 @@
+@let organization = workspace()?.organizationAccess?.organization;
+@let access = workspace()?.projectAccess;
+@let result = state();
+
+@if (organization && access) {
+  <a class="back-link" [routerLink]="orgRoute(organization.id)"><wa-icon name="arrowLeft" [size]="16" /> {{ organization.name }} projects</a>
+  <header class="page-hero">
+    <div>
+      <h1>{{ operating ? 'Operations' : access.project.name }}</h1>
+      <p>{{ operating ? access.project.name + ' · Active runs, command delivery and pending model calls' : 'Project overview · Policy, budget and recent execution' }}</p>
+    </div>
+    <span class="hero-icon"><wa-icon [name]="operating ? 'activity' : 'folder'" [size]="38" /></span>
+  </header>
+  @if (!operating && !access.read && access.operate) {
+    <a class="button primary" [routerLink]="[...projectRoute(organization.id, access.project.id), 'operations']">Open operations <wa-icon name="arrowRight" /></a>
+  }
+  @switch (result.status) {
+    @case ('loading') { <wa-status-panel loadingLabel="Loading project data…" /> }
+    @case ('error') { <wa-status-panel [reason]="result.reason" (retry)="retry()" /> }
+    @case ('ready') {
+      @if (result.value.section === 'overview') {
+        @let overview = result.value.overview;
+        <div class="summary-grid">
+          <article class="panel summary-card">
+            <span class="icon-tile"><wa-icon name="workflow" /></span><h2>Run admission</h2>
+            <strong>{{ overview.policy.admissionsEnabled ? 'Open' : 'Paused' }}</strong>
+            <p>Default provider · {{ overview.policy.defaultProvider }}</p>
+          </article>
+          <article class="panel summary-card">
+            <span class="icon-tile"><wa-icon name="wallet" /></span><h2>Project budget</h2>
+            <strong>{{ overview.budget.limitUsd | currency:'USD':'symbol':'1.2-4' }}</strong>
+            <p>{{ overview.budget.blocked ? 'Blocked for review' : 'Lifetime limit · USD' }}</p>
+          </article>
+          <article class="panel summary-card">
+            <span class="icon-tile"><wa-icon name="activity" /></span><h2>Spend and holds</h2>
+            <strong>{{ overview.budget.spentUsd | currency:'USD':'symbol':'1.2-6' }}</strong>
+            <p>{{ overview.budget.reservedUsd | currency:'USD':'symbol':'1.2-6' }} USD reserved</p>
+          </article>
+        </div>
+        <section aria-labelledby="runs-title">
+          <h2 id="runs-title" class="section-title">Recent runs</h2>
+          @if (overview.recentRuns.length === 0) {
+            <div class="panel directory-empty"><wa-icon name="activity" /><p>No runs have been recorded for this project.</p></div>
+          } @else {
+            <div class="panel table-scroll" tabindex="0" role="region" aria-label="Recent runs table">
+              <table><thead><tr><th scope="col">Run</th><th scope="col">State</th><th scope="col">Admitted</th><th scope="col">Spent (USD)</th></tr></thead>
+                <tbody>@for (run of overview.recentRuns; track run.runId) {
+                  <tr><td class="mono"><a [routerLink]="[...projectRoute(organization.id, access.project.id), 'runs', run.runId]">{{ run.runId }}</a></td><td><span class="tag">{{ run.status }}</span></td>
+                    <td>{{ run.createdAt | date:'medium' }}</td><td>{{ run.spent | currency:'USD':'symbol':'1.2-6' }}</td></tr>
+                }</tbody>
+              </table>
+            </div>
+          }
+        </section>
+      } @else {
+        @let operations = result.value.operations;
+        <div class="summary-grid operations-grid">
+          <article class="panel summary-card"><h2>Active runs</h2><strong>{{ operations.activeRuns | number }}</strong></article>
+          <article class="panel summary-card"><h2>Pending commands</h2><strong>{{ operations.pendingCommands | number }}</strong>
+            @if (operations.oldestPendingCommand) { <p>Oldest {{ operations.oldestPendingCommand | date:'medium' }}</p> }</article>
+          <article class="panel summary-card"><h2>Dead commands</h2><strong>{{ operations.deadCommands | number }}</strong></article>
+          <article class="panel summary-card"><h2>Pending model calls</h2><strong>{{ operations.pendingModelCalls | number }}</strong>
+            @if (operations.oldestPendingModelCall) { <p>Oldest {{ operations.oldestPendingModelCall | date:'medium' }}</p> }</article>
+        </div>
+        @if (operations.countsCapped) { <p class="notice">Some counts reached the server reporting limit of 10,000.</p> }
+      }
+    }
+  }
+}

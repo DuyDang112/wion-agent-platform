@@ -1,0 +1,17 @@
+apiVersion: wionagent.io/v1
+version: 1
+inputSchema: '{"type":"object","required":["orderId"],"properties":{"orderId":{"type":"string"}},"additionalProperties":false}'
+maxModelCalls: 0
+maxCostUsd: 0
+name: order-mcp-lookup
+entrypoint: lookup
+nodes:
+- id: lookup
+  type: tool
+  uses: orders.mcp-lookup@1
+  inputFrom: input
+  next: done
+- id: done
+  type: end
+  inputFrom: lookup
+  outcome: found

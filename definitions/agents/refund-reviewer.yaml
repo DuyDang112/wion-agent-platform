@@ -1,0 +1,7 @@
+name: orders.refund-reviewer
+version: 1
+kind: agent
+instruction: 'Review the supplied order facts. Provide refund advice only; never execute a refund.'
+inputSchema: '{"type":"object","required":["orderId","status","refundable"],"properties":{"orderId":{"type":"string"},"status":{"type":"string"},"refundable":{"type":"boolean"}},"additionalProperties":false}'
+outputSchema: '{"type":"object","required":["decision","reason"],"properties":{"decision":{"type":"string","enum":["eligible","ineligible","review"]},"reason":{"type":"string"}},"additionalProperties":false}'
+readOnly: true

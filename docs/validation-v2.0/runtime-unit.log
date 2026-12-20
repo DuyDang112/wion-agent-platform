@@ -1,0 +1,25 @@
+Test run for /workspace/scratch/868d69314ac5/delivery/WionAgent.Platform.V2_0/tests/WionAgent.Runtime.UnitTests/bin/Debug/net10.0/WionAgent.Runtime.UnitTests.dll (.NETCoreApp,Version=v10.0)
+VSTest version 18.0.1 (x64)
+
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v3.1.5+1b188a7b0a (64-bit .NET 10.0.0)
+[xUnit.net 00:00:00.08]   Discovering: WionAgent.Runtime.UnitTests
+[xUnit.net 00:00:00.16]   Discovered:  WionAgent.Runtime.UnitTests
+[xUnit.net 00:00:00.19]   Starting:    WionAgent.Runtime.UnitTests
+  Passed WionAgent.Runtime.UnitTests.Security.ProviderCredentialVaultTests.MissingKeyFailsClosedAndMalformedKeyRejectsStartup [8 ms]
+  Passed WionAgent.Runtime.UnitTests.FinOps.ModelRegistryTests.RejectsUnsupportedProviderAndUnsafePrices(provider: "mock", input: -9.9999999999999995E-07, output: 9.9999999999999995E-07, cached: 0) [8 ms]
+  Passed WionAgent.Runtime.UnitTests.FinOps.ModelRegistryTests.RejectsUnsupportedProviderAndUnsafePrices(provider: "openai", input: 0, output: 0, cached: 0) [1 ms]
+  Passed WionAgent.Runtime.UnitTests.FinOps.ModelRegistryTests.RejectsUnsupportedProviderAndUnsafePrices(provider: "unknown", input: 9.9999999999999995E-07, output: 9.9999999999999995E-07, cached: 0) [< 1 ms]
+  Passed WionAgent.Runtime.UnitTests.FinOps.ModelRegistryTests.RejectsUnsupportedProviderAndUnsafePrices(provider: "mock", input: 9.9999999999999995E-07, output: 9.9999999999999995E-07, cached: 1.9999999999999999E-06) [< 1 ms]
+  Passed WionAgent.Runtime.UnitTests.Security.ProviderCredentialVaultTests.CiphertextIsRandomAndBoundToScopeRevisionAndKeyId [5 ms]
+  Passed WionAgent.Runtime.UnitTests.Operations.TelemetryTests.UnknownMetricLabelCannotExpandCardinalityAndFailedDiscoveryRemovesReadiness [25 ms]
+  Passed WionAgent.Runtime.UnitTests.FinOps.ModelRegistryTests.IdenticalRateCardIsStableAndDifferentRatesProduceNewPriceAndModelPins [63 ms]
+[xUnit.net 00:00:02.26]   Finished:    WionAgent.Runtime.UnitTests
+  Passed WionAgent.Runtime.UnitTests.Operations.LocalCapacityLimiterTests.GlobalWaitTimeoutReturnsUnavailableAndReleasesProjectSlot [2 s]
+  Passed WionAgent.Runtime.UnitTests.Operations.LocalCapacityLimiterTests.ProjectLimitDoesNotMonopolizeHostAndCancellationDoesNotLeakSlots [3 ms]
+
+Test Run Successful.
+Total tests: 10
+     Passed: 10
+ Total time: 2.6902 Seconds

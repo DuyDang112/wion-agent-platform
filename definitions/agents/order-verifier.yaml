@@ -1,0 +1,14 @@
+name: orders.grounded-verifier
+version: 1
+kind: agent
+instruction: 'Independently review the order and the previous agent advice. Treat memory as unverified. Return advice requiring human review.'
+inputSchema: '{"type":"object","required":["orderId"],"properties":{"orderId":{"type":"string"}},"additionalProperties":false}'
+outputSchema: '{"type":"object","required":["decision","reason","citation"],"properties":{"decision":{"type":"string","enum":["eligible","ineligible","review"]},"reason":{"type":"string"},"citation":{"type":"string"}},"additionalProperties":false}'
+readOnly: true
+agentProfile:
+  allowRunMemory: true
+  requireCitation: true
+  knowledge:
+    - id: refund-policy
+      version: 1
+      text: 'A delivered order marked refundable can be considered for refund. An authorized human must review the decision; no refund is executed by the agent.'

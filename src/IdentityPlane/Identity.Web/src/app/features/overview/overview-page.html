@@ -1,0 +1,45 @@
+<header class="page-heading">
+  <div><h1>Overview</h1><p class="page-subtitle">Manage identities and application access across WionAgent.</p></div>
+  <button class="button secondary" type="button" [disabled]="loading()" (click)="load()"><wa-icon name="refresh" [size]="17" /> Refresh</button>
+</header>
+
+@if (error()) { <p class="notice danger" role="alert">{{ error() }}</p> }
+@if (loading() && !data()) { <p class="notice" role="status">Loading Identity Plane…</p> }
+
+<section class="stats-grid" aria-label="Identity statistics">
+  <a class="panel stat" routerLink="/users">
+    <span class="icon-tile tone-blue"><wa-icon name="users" [size]="21" /></span><wa-icon class="stat-link" name="external" [size]="18" />
+    <span class="stat-value">{{ data()?.users ?? '—' }}</span><span class="stat-label">User accounts</span>
+  </a>
+  <a class="panel stat" routerLink="/clients">
+    <span class="icon-tile tone-purple"><wa-icon name="key" [size]="21" /></span><wa-icon class="stat-link" name="external" [size]="18" />
+    <span class="stat-value">{{ data()?.clients ?? '—' }}</span><span class="stat-label">OAuth clients</span>
+  </a>
+  <a class="panel stat" routerLink="/users">
+    <span class="icon-tile tone-amber"><wa-icon name="lock" [size]="21" /></span><wa-icon class="stat-link" name="external" [size]="18" />
+    <span class="stat-value">{{ data()?.restrictedUsers ?? '—' }}</span><span class="stat-label">Locked or disabled users</span>
+  </a>
+</section>
+
+<section class="overview-lower">
+  <div class="panel quick-actions">
+    <h2>Administration</h2>
+    <a routerLink="/users" [queryParams]="{ action: 'create' }">
+      <span class="icon-tile"><wa-icon name="users" /></span>
+      <span><strong>Create a user</strong><small>Provision a WionAgent sign-in account.</small></span>
+      <wa-icon name="next" />
+    </a>
+    <a routerLink="/clients" [queryParams]="{ action: 'create' }">
+      <span class="icon-tile tone-purple"><wa-icon name="key" /></span>
+      <span><strong>Register an OAuth client</strong><small>Bind a machine credential to an organization and project.</small></span>
+      <wa-icon name="next" />
+    </a>
+  </div>
+  <div class="security-card">
+    <span class="security-art" aria-hidden="true"><wa-icon name="fingerprint" [size]="160" /></span>
+    <span class="icon-tile"><wa-icon name="shield" [size]="22" /></span>
+    <h2>Authentication</h2>
+    <p>Review the issuer, OAuth endpoints and the console’s Authorization Code setup.</p>
+    <a routerLink="/security">View security configuration <wa-icon name="arrowRight" [size]="17" /></a>
+  </div>
+</section>
