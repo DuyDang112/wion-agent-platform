@@ -196,3 +196,61 @@ functions still use the metered, in-process invocation path.
 
 The full Release suite passed on a fresh PostgreSQL database and Temporal
 namespace: 96 E2E tests, zero failures or skips.
+
+## Phase 8 — release verification
+
+Implementation revision `1eadbe9c41ebd41b502e01cd69a3aaa1b90b8044`.
+The [v2.3 guide](../V2.3.md) documents the API, configuration, offline
+rollout and rollback. The [architecture diagrams](../../architecture.MD)
+show the deployed applications, authorization and receipt boundaries.
+
+The final review added a transactional human administrator check for connection
+and grant changes, exact-reference MCP reads, and a uniqueness check across MCP
+registrations and declarative tasks. Step completion now checks live task grants
+under the project-policy lock. The new E2E case revokes a rule grant after its
+artifact is written and verifies a durable failed step with no released output,
+model calls or reserved usage. HTTP transport tests use a deterministic handler
+to verify the fixed method and mapped request, stable idempotency key, altered
+input rejection, and bounded response handling.
+
+| Check | Observed result |
+| --- | --- |
+| Locked restore and Release build | Passed with zero warnings or errors, including an independent build in a separate artifacts directory. |
+| Workflow and runtime unit suites | 85 workflow tests and 27 runtime tests passed. Zero failures or skips. |
+| Focused Release E2E | Five passed on a fresh DB and Temporal namespace, including release-time revocation, HTTP process failure and the prior MCP registry workflow. |
+| Full Release E2E | 97 passed on a fresh 001–007 execution database and Temporal namespace. Zero failures or skips. Includes all 91 baseline E2E cases. |
+| Exact legacy histories | All four in-memory v2.2 replays passed again, with 53, 83, 41 and 38 events. |
+| Fresh and populated execution DB | Fresh 001–007 passed. The offline populated v2.2 verification and preserved state aggregates are in Phase 4. The model catalog and provider/MCP permission scripts passed on the built local stack. |
+| Declarative HTTP demo | Approved, rejected, ineligible and expired all passed. Four confirmed HTTP receipts, zero model calls or ledger entries. |
+| Identity and protected ERP MCP | OpenIddict protocol smoke passed. The legacy and declarative MCP paths each received one authorized lookup after duplicate admission. Revocation denied fresh declarative admission. An actual expired token and a token minted by a separate issuer using the test signing keys were rejected. |
+| Legacy Compose demos | Standard collaboration, multi-tenant isolation and enterprise governance passed on the built images. |
+| Container packaging and readiness | Compose passed configuration validation, locked restore, Release publish and start of all eight executable images. Bootstrap exited successfully. Agent Worker, Task Worker and Durable Dispatch returned HTTP 200 on readiness. All three Task Worker pools were ready with 14 assigned projects each. Identity returned HTTP 200 on health. |
+| Worker failure checks | Startup with the enabled tool pool credential missing failed closed. A run queued with the Agent Worker killed had no model calls, ledger entries or reserves before replacement. The replacement completed its three expected slots for 0.00552 USD with zero open reserves. The full E2E suite also killed the Agent Worker after one or two committed claims and verified pending holds and no second dispatch. |
+
+### Candidate images
+
+These local image IDs identify the built and started containers from the
+implementation revision above.
+
+| Executable image | Local image ID |
+| --- | --- |
+| Execution.Agent.Worker | `sha256:4b157f0255e0581bcc12fc9e2d6dd284bee4cfac1be145937366a012d2e70fad` |
+| Execution.Task.Worker | `sha256:957604926265be1874768e693b3d411ce17e6fd5c9dcdfb21418119049509d8f` |
+| DurableDispatch.Worker | `sha256:02ae61e8aa7499caf7124e2031d95e3a1172dfb4f2b3ea2c11ff0e3f4725c578` |
+| ControlPlane.Api | `sha256:f6e8e08573fb2a44dbab84ac6b6f62ec947b03e0be6311378ed4554836fe6dad` |
+| ControlPlane.Bootstrap | `sha256:b3d94c7f05ed578e25ce822f2039e0faedb6afcf3cd27e7e2a5dba2af8d977b9` |
+| Identity.Api | `sha256:ec419611d837eadd3eb6c8418e7d01cb89abbb0f661d2a232ffa8f38b8d8476c` |
+| Synthetic order connector | `sha256:baba6e3d1a1877903c7b071a14ef85050d9553998c609a65bf59db78b9d27664` |
+| Protected ERP MCP example | `sha256:a6353dd1afa916421de3fe33fec1c67af0f9794239ac1bb3727cd49fb7e63274` |
+
+### Validation scope
+
+The baseline's four model adapter configurations remain available. Automated
+validation used mock inference and synthetic HTTP/MCP services. Live provider
+traffic, vendor MCP connectors, production load and quota, HA/DR, Kubernetes
+rollout, and an independent security audit were outside this validation.
+Historical v1.9 validation was waived. Full raw Temporal history and manifest
+export remained blocked by automatic approval review. The replay checks ran
+against the isolated Temporal histories in memory and the repository retains
+the approved metadata and canonical fixtures. This remains a development
+candidate. No validated release ZIP was published.
