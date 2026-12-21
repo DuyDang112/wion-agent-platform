@@ -116,3 +116,17 @@ per platform table, with UTC timestamps, hexadecimal binary representation
 and sorted row hashes. It is intended for a small disposable fixture. The
 50-table output hashes to
 `f69cf00c5a275368aa706be26162a84fd34c4c16d1643e5ffd0c0074d0c906f5`.
+
+## P1 shared relational model
+
+`dotnet tool restore`, locked solution restore, and the Release build passed.
+`dotnet ef dbcontext script` generated SQL from the migration context. Applying
+the script in a disposable PostgreSQL database matched 175 relational dump
+objects against the legacy reference, including all 50 tables, the sequence,
+the foreign keys and the independent indexes. The approval command's nullable
+unique key is modeled as a unique index because EF alternate keys require
+non-null values. The baseline migration will attach that index to the exact
+PostgreSQL unique constraint. The model also uses the historical
+`cardinality(permissions) BETWEEN 1 AND 4` expression to preserve PostgreSQL's
+stored expression structure. Runtime startup still used the legacy authority
+during this check.
