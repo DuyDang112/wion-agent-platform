@@ -122,6 +122,13 @@
           "WionAgent.Workflow.Definitions": "[1.0.0, )"
         }
       },
+      "wionagent.runtime.tasks": {
+        "type": "Project",
+        "dependencies": {
+          "WionAgent.Runtime.Abstractions": "[1.0.0, )",
+          "WionAgent.Workflow.Definitions": "[1.0.0, )"
+        }
+      },
       "wionagent.workflow.compiler": {
         "type": "Project",
         "dependencies": {

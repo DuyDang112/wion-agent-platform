@@ -27,6 +27,7 @@ public static class PostgreSqlRegistration
             ProductionConfiguration.ValidateHost(pool);
             services.AddKeyedSingleton(pool, (_, _) => new ExecutionHostIdentity(ExecutionEnvironment.Load(pool)));
         }
+        services.AddScoped<IPinnedTaskReader, PinnedTaskReader>();
         return AddExecutionServices(services, connectionString, true, (selection, sp) =>
             sp.GetRequiredKeyedService<ExecutionHostIdentity>(
                 selection.Pool ?? throw new InvalidOperationException("Activity pool not bound.")));

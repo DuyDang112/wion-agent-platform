@@ -6,6 +6,7 @@
   <ItemGroup>
     <None Include="../../definitions/**/*.yaml" Link="Definitions/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../../modules/Business.OrderManagement/WionAgent.Business.OrderManagement.csproj" />
+    <ProjectReference Include="../../src/ExecutionPlane/Runtime.Tasks/WionAgent.Runtime.Tasks.csproj" />
     <ProjectReference Include="../../src/Workflow/Workflow.Compiler/WionAgent.Workflow.Compiler.csproj" />
     <ProjectReference Include="../../src/Workflow/Workflow.Serialization/WionAgent.Workflow.Serialization.csproj" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />

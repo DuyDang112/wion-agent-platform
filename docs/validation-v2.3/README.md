@@ -86,3 +86,18 @@ Local Compose image IDs were
 and `sha256:416baf2efb65026252d5119bbc236d4a98d4c14eaaae4b9f33da10234fcf2ee2` (task).
 Production rollout guidance uses a coordinated drain. The controlled approval
 trial verifies the specified old-history cases on synthetic data.
+
+## Phase 2 — shared task runtime
+
+The activity and tool registrations now share one task adapter. Preparation,
+the runtime's pinned capability/input verification, and the existing journal
+all use the same activity scope. Legacy custom handler descriptors keep their
+exact content pins. Tool adapters invoke the existing governed tool contract
+and confirm its receipt before releasing a result to the journal.
+
+| Check | Observed result |
+| --- | --- |
+| Locked restore and Release build | Passed with zero warnings or errors. No new NuGet packages. Runtime.Tasks references only Runtime.Abstractions and Workflow.Definitions directly. |
+| Pure tests | 64 workflow and runtime-contract tests and 17 runtime unit tests passed. New coverage verifies registration consistency, input identity and schema, and deterministic output identity. |
+| Full regression suite | 93 passed on fresh Phase 2 PostgreSQL and Temporal scopes. Zero failures or skips. |
+| v2.2 compatibility | Both persisted legacy plan digests matched the baseline. The four exact v2.2 history cases replayed again. |

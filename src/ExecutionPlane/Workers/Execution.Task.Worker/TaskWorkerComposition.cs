@@ -7,7 +7,9 @@ using WionAgent.Runtime.Abstractions;
 using WionAgent.Runtime.Abstractions.Dynamic;
 using WionAgent.Runtime.Abstractions.Execution;
 using WionAgent.Runtime.Infrastructure;
+using WionAgent.Runtime.Tasks;
 using WionAgent.Runtime.Temporal;
+using WionAgent.Workflow.Definitions;
 
 namespace WionAgent.Execution.TaskWorker;
 
@@ -15,16 +17,27 @@ internal static class TaskWorkerComposition
 {
     public static void AddTaskAdapters(this IServiceCollection services, IReadOnlyList<string> pools)
     {
+        var executors = new List<(TaskKind, Type)>();
+        var required = new List<TaskKind>();
         if (pools.Contains("activity"))
         {
+            required.Add(TaskKind.Custom);
             new OrderManagementModule().ConfigureServices(services);
             services.AddScoped<BusinessActivityExecutor>();
+            executors.Add((TaskKind.Custom, typeof(BusinessActivityExecutor)));
         }
         if (pools.Contains("tool"))
         {
+            required.Add(TaskKind.LegacyTool);
             services.AddKeyedScoped<IToolInvoker, ReadOnlyOrderTool>("orders.lookup-tool.v1");
             services.AddRegisteredConnectors(includeMutation: true);
+            services.AddScoped<LegacyToolTaskExecutor>();
+            executors.Add((TaskKind.LegacyTool, typeof(LegacyToolTaskExecutor)));
         }
+        services.AddSingleton(new TaskExecutorRegistry(executors, required));
+        services.AddScoped<ITaskRuntime>(sp => new TaskRuntime(sp.GetRequiredService<IPinnedTaskReader>(),
+            sp.GetRequiredService<IRunJsonArtifacts>(), sp.GetRequiredService<TaskExecutorRegistry>(),
+            type => (ITaskExecutor)sp.GetRequiredService(type)));
     }
 
     public static TemporalWorkerGroup[] WorkerGroups(IServiceProvider services, TaskWorkerOptions options)
@@ -32,8 +45,7 @@ internal static class TaskWorkerComposition
         var db = services.GetRequiredService<NpgsqlDataSource>();
         var scopes = services.GetRequiredService<IServiceScopeFactory>();
         var control = new DynamicControlActivities(scopes);
-        var activity = new BusinessActivities(scopes);
-        var tool = new DynamicToolActivities(scopes);
+        var task = new TaskActivities(scopes);
 
         return options.Pools.Select(pool =>
         {
@@ -66,8 +78,8 @@ internal static class TaskWorkerComposition
                     "workflow" => worker.AddWorkflow<DynamicWorkflow>().AddActivity(control.LoadPlanAsync)
                         .AddActivity(control.SwitchAsync).AddActivity(control.FinishAsync).AddActivity(control.GraphAsync)
                         .AddActivity(control.ApprovalAsync).AddActivity(control.ResolveApprovalAsync),
-                    "activity" => worker.AddActivity(activity.ExecuteAsync),
-                    "tool" => worker.AddActivity(tool.ExecuteAsync),
+                    "activity" => worker.AddActivity(task.ExecuteBusinessAsync),
+                    "tool" => worker.AddActivity(task.ExecuteToolAsync),
                     _ => throw new InvalidOperationException("Unregistered Task Worker pool.")
                 };
             }

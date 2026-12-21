@@ -5,6 +5,7 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../../Runtime.Infrastructure/WionAgent.Runtime.Infrastructure.csproj" />
+    <ProjectReference Include="../../Runtime.Tasks/WionAgent.Runtime.Tasks.csproj" />
     <ProjectReference Include="../../Runtime.Temporal/WionAgent.Runtime.Temporal.csproj" />
     <ProjectReference Include="../../../../modules/Business.OrderManagement/WionAgent.Business.OrderManagement.csproj" />
   </ItemGroup>
