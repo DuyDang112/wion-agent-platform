@@ -17,5 +17,7 @@ public sealed record CapabilityDefinition
     public Guid? ModelVersionId { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public McpToolBinding? Mcp { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public TaskSpec? TaskSpec { get; init; }
     public string Reference => $"{Name}@{Version}";
 }

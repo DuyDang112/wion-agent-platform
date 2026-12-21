@@ -35,6 +35,8 @@ public sealed record CompiledNode(
     public Guid? FunctionVersionId { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? FunctionDigest { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public TaskKind? TaskKind { get; init; }
     [JsonIgnore]
     public bool ProducesOutput => IsExecutable || Type is "map" or "join";
     public bool IsExecutable => Type is "activity" or "agent" or "tool";

@@ -17,6 +17,8 @@ internal static class DefinitionRules
             c.Kind is not ("agent" or "activity" or "tool") ||
             !BoundedObjectSchema.IsSupported(c.InputSchema) ||
             !BoundedObjectSchema.IsSupported(c.OutputSchema) ||
+            (c.TaskSpec is null ? c.HandlerKey is TaskSpec.HttpHandler or TaskSpec.RuleHandler
+                : TaskCompiler.CanonicalKind(c) is null) ||
             (c.Kind == "agent" ? c.Instruction is not { Length: > 0 and <= 4096 } || c.HandlerKey is not null
                 : !ValidKey(c.HandlerKey) || c.Instruction is not null))
             throw new DefinitionException("Invalid or unsupported capability.");

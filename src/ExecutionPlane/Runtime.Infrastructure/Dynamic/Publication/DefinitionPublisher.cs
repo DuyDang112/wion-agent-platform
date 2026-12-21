@@ -28,6 +28,8 @@ public sealed class DefinitionPublisher(NpgsqlDataSource admin)
         string provider, CancellationToken ct, Guid? modelVersionId = null)
     {
         var plan = new WorkflowCompiler().Compile(definition, capabilities);
+        if (plan.CompilerVersion == WorkflowCompiler.TaskVersion)
+            throw new DefinitionException("Task workflow publication is disabled.");
         var profile = provider switch
         {
             "mock" => DefaultExecutionProfile.Deployment,

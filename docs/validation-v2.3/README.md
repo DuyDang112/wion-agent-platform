@@ -101,3 +101,19 @@ and confirm its receipt before releasing a result to the journal.
 | Pure tests | 64 workflow and runtime-contract tests and 17 runtime unit tests passed. New coverage verifies registration consistency, input identity and schema, and deterministic output identity. |
 | Full regression suite | 93 passed on fresh Phase 2 PostgreSQL and Temporal scopes. Zero failures or skips. |
 | v2.2 compatibility | Both persisted legacy plan digests matched the baseline. The four exact v2.2 history cases replayed again. |
+
+## Phase 3 — authoring contracts and compiler
+
+Strict task and HTTP connection documents use bounded typed fields. The compiler
+normalizes task steps to the existing activity or tool route and emits
+`dag-v3` only when a task alias is present. Registered MCP aliases reuse the
+exact registry capability. Legacy definitions omit optional task members,
+preserving both prior compiler versions and their canonical bytes. Task graph
+publication is gated during this phase.
+
+Locked dependencies built in Release with zero warnings and errors. All 79
+workflow tests and 17 runtime tests passed. New tests cover exact legacy plan
+and manifest bytes, typed YAML/JSON literals, exact references, MCP identity,
+HTTP binding, mutation approval, unsupported exposure and strict YAML input.
+All 19 affected authoring, draft, idempotency, workflow and approval E2E cases
+passed. The same four exact v2.2 history cases replayed with the new reader.

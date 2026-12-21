@@ -11,10 +11,15 @@ public static class YamlDefinitionReader
 {
     public static WorkflowDefinition ReadWorkflow(string yaml) => Read<WorkflowDefinition>(yaml);
     public static CapabilityDefinition ReadCapability(string yaml) => Read<CapabilityDefinition>(yaml);
+    public static TaskDefinition ReadTask(string yaml) => Read<TaskDefinition>(yaml, taskDocument: true);
+    public static HttpConnectionDefinition ReadHttpConnection(string yaml) =>
+        Read<HttpConnectionDefinition>(yaml, taskDocument: true);
 
-    private static T Read<T>(string yaml)
+    private static T Read<T>(string yaml, bool taskDocument = false)
     {
-        if (System.Text.Encoding.UTF8.GetByteCount(yaml) is < 1 or > 65_536)
+        var encoding = taskDocument ? new System.Text.UTF8Encoding(false, true) : System.Text.Encoding.UTF8;
+        var size = encoding.GetByteCount(yaml);
+        if (size < 1 || size > (taskDocument ? 16_384 : 65_536))
             throw new InvalidDataException("YAML size bound.");
         var parser = new Parser(new StringReader(yaml));
         int documents = 0, depth = 0, events = 0;
@@ -26,14 +31,14 @@ public static class YamlDefinitionReader
                 throw new InvalidDataException("YAML references and tags are disabled.");
             if (parser.Current is DocumentStart && ++documents > 1)
                 throw new InvalidDataException("One YAML document required.");
-            if (parser.Current is MappingStart or SequenceStart && ++depth > 16)
+            if (parser.Current is MappingStart or SequenceStart && ++depth > (taskDocument ? 24 : 16))
                 throw new InvalidDataException("YAML depth bound.");
             if (parser.Current is MappingEnd or SequenceEnd) depth--;
         }
-        return new DeserializerBuilder()
+        var builder = new DeserializerBuilder()
             .WithNamingConvention(CamelCaseNamingConvention.Instance)
-            .WithDuplicateKeyChecking()
-            .Build()
-            .Deserialize<T>(yaml) ?? throw new InvalidDataException("Empty YAML document.");
+            .WithDuplicateKeyChecking();
+        if (taskDocument) builder.WithTypeConverter(new TaskScalarYamlConverter());
+        return builder.Build().Deserialize<T>(yaml) ?? throw new InvalidDataException("Empty YAML document.");
     }
 }

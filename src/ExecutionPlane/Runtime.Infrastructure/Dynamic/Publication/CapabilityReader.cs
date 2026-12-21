@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Npgsql;
 using WionAgent.BuildingBlocks.Domain;
+using WionAgent.Workflow.Compiler;
 using WionAgent.Workflow.Definitions;
 
 namespace WionAgent.Runtime.Infrastructure.Dynamic;
@@ -35,6 +36,7 @@ internal static class CapabilityReader
             var value = JsonSerializer.Deserialize<CapabilityDefinition>(raw);
             return value is not null && DefinitionContent.Encode(value) == raw &&
                 value.Kind == node.Type && value.ReadOnly == (node.MutationApproval is null) &&
+                (node.TaskKind is null ? value.TaskSpec is null : TaskCompiler.CanonicalKind(value) == node.TaskKind) &&
                 (value.ReadOnly || node.Type == "tool") ? value : null;
         }
         catch (JsonException) { return null; }

@@ -58,6 +58,15 @@ public static class BoundedObjectSchema
         TryParse(schema, out var rules) && rules!.Required.Contains(field) &&
         rules.Properties.TryGetValue(field, out var rule) && rule.Type == "string";
 
+    public static string? FieldType(string schema, string field, bool required) =>
+        TryParse(schema, out var rules) && (!required || rules!.Required.Contains(field)) &&
+        rules!.Properties.TryGetValue(field, out var property) ? property.Type : null;
+
+    public static bool AcceptsLiteral(string schema, string field, JsonElement literal) =>
+        literal.ValueKind != JsonValueKind.Undefined && literal.GetRawText().Length <= 16_384 &&
+        TryParse(schema, out var rules) && rules!.Properties.TryGetValue(field, out var property) &&
+        Matches(literal, property);
+
     private static bool TryParse(string schema, out Rules? rules)
     {
         rules = null;

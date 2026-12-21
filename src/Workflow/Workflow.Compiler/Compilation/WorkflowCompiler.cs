@@ -9,6 +9,7 @@ public sealed class WorkflowCompiler
 {
     public const string Version = "dag-v1";
     public const string ExtendedVersion = "dag-v2";
+    public const string TaskVersion = "dag-v3";
 
     public CompiledWorkflowPlan Compile(WorkflowDefinition document, IEnumerable<CapabilityDefinition> capabilities)
     {
@@ -34,16 +35,26 @@ public sealed class WorkflowCompiler
         {
             ["input"] = document.InputSchema
         };
-        foreach (var source in document.Nodes)
+        foreach (var authored in document.Nodes)
         {
-            if (source is null) throw new DefinitionException("Null node.");
+            if (authored is null) throw new DefinitionException("Null node.");
+            var source = authored;
+            TaskKind? taskKind = null;
+            if (source.Type == "task")
+            {
+                if (!TaskCompiler.ValidReference(source.Uses) || !catalog.TryGetValue(source.Uses!, out var task) ||
+                    TaskCompiler.CanonicalKind(task) is not { } kind)
+                    throw new DefinitionException("Task reference must resolve to an exact supported task version.");
+                taskKind = kind;
+                source = source with { Type = task.Kind };
+            }
             DefinitionRules.ValidateNode(source);
             if (nodes.ContainsKey(source.Id)) throw new DefinitionException("Duplicate node ID.");
             CapabilityDefinition? capability = null;
             if (source.Type is "agent" or "activity" or "tool")
             {
                 if (source.Uses is null || !catalog.TryGetValue(source.Uses, out capability) ||
-                    capability.Kind != source.Type)
+                    capability.Kind != source.Type || taskKind is null && capability.TaskSpec is not null)
                     throw new DefinitionException($"Capability not registered: {source.Id}");
                 outputSchemas.Add(source.Id, capability.OutputSchema);
             }
@@ -64,7 +75,8 @@ public sealed class WorkflowCompiler
                 MemoryFrom = source.MemoryFrom?.Order(StringComparer.Ordinal).ToArray(),
                 ConversationMemory = source.ConversationMemory,
                 FunctionVersionId = functionPin?.Id,
-                FunctionDigest = functionPin?.Digest
+                FunctionDigest = functionPin?.Digest,
+                TaskKind = taskKind
             };
             if (!nodes.TryAdd(node.Id, node)) throw new DefinitionException("Duplicate node ID.");
         }
@@ -108,7 +120,9 @@ public sealed class WorkflowCompiler
             throw new DefinitionException("Graph exceeds model-call cap.");
 
         var ordered = nodes.Values.OrderBy(n => n.Id, StringComparer.Ordinal).ToArray();
-        var plan = new CompiledWorkflowPlan(ordered.Any(n => n.Type is "parallel" or "join" or "map" or "approval") ? ExtendedVersion : Version, document.Name, document.Version, Guid.Empty,
+        var semantics = ordered.Any(n => n.TaskKind is not null) ? TaskVersion :
+            ordered.Any(n => n.Type is "parallel" or "join" or "map" or "approval") ? ExtendedVersion : Version;
+        var plan = new CompiledWorkflowPlan(semantics, document.Name, document.Version, Guid.Empty,
             document.Entrypoint, document.InputSchema, document.MaxModelCalls, decimal.Parse(document.MaxCostUsd.ToString("0.########", System.Globalization.CultureInfo.InvariantCulture), System.Globalization.CultureInfo.InvariantCulture), ordered);
         return plan with { WorkflowVersionId = DefinitionContent.Id(DefinitionContent.Encode(plan)) };
     }

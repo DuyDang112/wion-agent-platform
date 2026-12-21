@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <None Include="../../definitions/**/*.yaml" Link="Definitions/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../docs/validation-v2.3/fixtures/*.json" Link="Baseline/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../../modules/Business.OrderManagement/WionAgent.Business.OrderManagement.csproj" />
     <ProjectReference Include="../../src/ExecutionPlane/Runtime.Tasks/WionAgent.Runtime.Tasks.csproj" />
     <ProjectReference Include="../../src/Workflow/Workflow.Compiler/WionAgent.Workflow.Compiler.csproj" />

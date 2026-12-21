@@ -2,12 +2,12 @@ namespace WionAgent.Workflow.Definitions;
 
 public enum TaskKind
 {
-    Http,
-    Mcp,
-    Rule,
-    Decision,
-    Transform,
-    Validation,
-    Custom,
-    LegacyTool
+    Http = 1,
+    Mcp = 2,
+    Rule = 3,
+    Decision = 4,
+    Transform = 5,
+    Validation = 6,
+    Custom = 7,
+    LegacyTool = 8
 }

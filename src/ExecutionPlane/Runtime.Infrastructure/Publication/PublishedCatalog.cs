@@ -7,6 +7,8 @@ using Npgsql;
 using WionAgent.BuildingBlocks.Domain;
 using WionAgent.Runtime.Abstractions;
 using WionAgent.Runtime.Abstractions.Execution;
+using WionAgent.Runtime.Infrastructure.Dynamic;
+using WionAgent.Workflow.Compiler;
 
 namespace WionAgent.Runtime.Infrastructure;
 
@@ -71,8 +73,9 @@ public sealed class PublishedCatalog(NpgsqlDataSource db, PublishedSnapshotCache
             var price = Parse<ModelCostQuote>(m.PriceVersionId);
             if (!Supported(m, a, model, tool, policy, price) ||
                 (m.Plan is null) != DynamicExecution.IsProviderProfile(m.DeploymentId)) return Invalid();
-            if (m.Plan is { } plan && (plan.CompilerVersion is not ("dag-v1" or "dag-v2") ||
+            if (m.Plan is { } plan && (plan.CompilerVersion is not (WorkflowCompiler.Version or WorkflowCompiler.ExtendedVersion or WorkflowCompiler.TaskVersion) ||
                 plan.Nodes is not { Length: >= 1 and <= 32 } ||
+                (plan.CompilerVersion == WorkflowCompiler.TaskVersion) != plan.Nodes.Any(node => node.TaskKind is not null) ||
                 plan.WorkflowVersionId != DefinitionContent.Id(DefinitionContent.Encode(plan with { WorkflowVersionId = Guid.Empty }))))
                 return Invalid();
             if (m.Plan is { } compiled)
@@ -84,6 +87,9 @@ public sealed class PublishedCatalog(NpgsqlDataSource db, PublishedSnapshotCache
                           AND digest=@digest AND canonical_json=@raw)
                     """, ("id", compiled.WorkflowVersionId), ("digest", DefinitionContent.Digest(raw)), ("raw", raw));
                 if ((bool?)await version.ExecuteScalarAsync(ct) != true) return Invalid();
+                if (compiled.CompilerVersion == WorkflowCompiler.TaskVersion)
+                    foreach (var node in compiled.Nodes.Where(node => node.IsExecutable || node.TaskKind is not null))
+                        if (await CapabilityReader.ReadAsync(c, tx, scope, node, ct) is null) return Invalid();
             }
             var stepModels = new Dictionary<string, AgentModelSnapshot>(StringComparer.Ordinal);
             foreach (var step in m.AgentModels ?? [])
