@@ -278,9 +278,9 @@ The historical plan and manifest blobs from Git revision
 `a8574b8` match the three recorded compatibility hashes. The current catalog
 checks the active compiler version and rejects earlier compiled plans. Prior
 in-memory replay evidence applies to the earlier worker revisions recorded
-above. The companion draft's retained-queue requirement and the current
-offline cutover require a compatibility decision before further worker
-routing changes.
+above. The rollout decision is the current `dag-v4` contract. Drain earlier
+queues before replacing their workers and retain historical data for audit
+and coordinated recovery. Use the platform EF migration chain for deployment.
 
 The optional ERP token validation smoke also passed on the migrated stack.
 A token signed by the shared synthetic key was rejected for its alternate

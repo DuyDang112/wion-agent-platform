@@ -8,19 +8,42 @@ services:
       POSTGRES_USER: wion
       POSTGRES_PASSWORD: wion-test-local
     ports:
-      - "127.0.0.1:55434:5432"
+      - "127.0.0.1:${WION_TEST_POSTGRES_PORT:-55434}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U wion -d wionagent_e2e"]
       interval: 2s
       timeout: 5s
       retries: 30
+  temporal-databases:
+    extends:
+      file: compose.temporal.yaml
+      service: temporal-databases
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: wion-test-local
+      WION_PLATFORM_DATABASE: wionagent_e2e
+  temporal-schema:
+    extends:
+      file: compose.temporal.yaml
+      service: temporal-schema
+    depends_on:
+      temporal-databases:
+        condition: service_completed_successfully
   temporal:
-    image: temporalio/temporal:1.9.1
-    command: ["server", "start-dev", "--ip", "0.0.0.0", "--headless"]
+    extends:
+      file: compose.temporal.yaml
+      service: temporal
+    depends_on:
+      temporal-schema:
+        condition: service_completed_successfully
     ports:
-      - "127.0.0.1:57235:7233"
-    healthcheck:
-      test: ["CMD", "temporal", "operator", "cluster", "health", "--address", "127.0.0.1:7233"]
-      interval: 3s
-      timeout: 5s
-      retries: 30
+      - "127.0.0.1:${WION_TEST_TEMPORAL_PORT:-57235}:7233"
+  temporal-namespace:
+    extends:
+      file: compose.temporal.yaml
+      service: temporal-namespace
+    depends_on:
+      temporal:
+        condition: service_healthy

@@ -1116,68 +1116,12 @@ history stays separate from Identity.
 
 ### Historical v1.9 to v2.0 upgrade
 
-These steps describe the historical intermediate release. Follow the
-[platform runbook](../deploy/postgres/README.md) for the current adoption gate.
-
-
-1. Confirm source version and schema (all old 001–011 applied). Backup the
-   database and Temporal history/state; retain encryption keys and secrets.
-   Freeze admissions and mutations. Drain running histories and active
-   activities, stop API/dispatcher/all workers and bootstrap. Keep ambiguous
-   receipts/holds; do not manually release spent/reserved amounts.
-2. Test the migration on a restored isolated copy. Run **only**:
-   ```bash
-   psql -v ON_ERROR_STOP=1 "$MIGRATION_DSN" -f deploy/postgres/legacy/004-model-catalog.sql
-   ```
-   Here MIGRATION_DSN is a libpq connection URI or connection string for the
-   migration owner, not the Npgsql application DSN. Owner must be able to read
-   every scoped tenant (BYPASSRLS). No need to execute 001–003 on v1.9 data.
-3. Transaction seeds the two original built-in canonical versions, imports
-   existing custom registered rate cards using their unchanged IDs/digests,
-   verifies every corresponding project snapshot and price, renames
-   model_registry to project_model_access (retaining project grants,
-   revision, RLS and FKs), grants built-ins to already seeded projects, and
-   backfills parent org grants using bool_or of preexisting project flags.
-   Missing or inconsistent immutable pins abort the entire migration. No
-   rewrite of deployments, run IDs, price versions, receipt or ledger rows.
-4. Review imported global pricing metadata with platform governance: v1.9
-   project-owned rate cards become **global catalog candidates** visible to
-   org administrators; only migrated existing projects are granted access.
-   If rates are business-sensitive, review/disable catalog candidates before
-   resuming. No credentials or artifact content is globalized.
-5. Deploy all v2.0 hosts together; run bootstrap only as the normal deployment
-   provisioner (no grant resurrection). Verify list/grants, exact old
-   deployment digest and price IDs, preserved budget totals, pending
-   reconciliation, Swagger/readiness, one mock canary per pool/shard.
-   Reconfigure clients using the new model API paths (§5); resume admissions.
-6. Rollback: v1.9 binaries expect execution.model_registry and will not work
-   against the renamed schema. Restore coordinated pre-upgrade database and
-   compatible Temporal state/history + v1.9 binaries if migration fails before
-   reopening. After reopening, prefer a tested forward correction: restoring
-   old state may lose new receipts or repeat external effects. Do not simply
-   rename the table back or delete ledger rows.
-
-Earlier releases must first follow their own migration procedures to v1.9;
-direct pre-1.9 upgrade is not supplied or validated here.
-
-Read-only verification (owner, offline):
-```sql
-SELECT model_version, price_version, enabled, revision
-FROM execution.platform_model_catalog ORDER BY model_version;
-
-SELECT p.org, p.project, p.model_version, p.enabled AS project_enabled,
-       o.enabled AS org_enabled, m.enabled AS platform_enabled
-FROM execution.project_model_access p
-JOIN execution.organization_model_access o USING (org, model_version)
-JOIN execution.platform_model_catalog m USING (model_version, price_version)
-ORDER BY p.org, p.project, p.model_version;
-
-SELECT kind, month, sum(reserved_usd), sum(spent_usd)
-FROM execution.monthly_budgets GROUP BY kind, month ORDER BY kind, month;
-```
-
-The former v1.9 upgrade verification remains documented in the
-[historical v2.0 evidence](validation-v2.0/README.md).
+The historical migration introduced the global model catalog and retained
+project grants, revisions, RLS and pinned rate cards. Earlier installations
+follow the upgrade documentation for their deployed release. The
+[historical verification evidence](validation-v2.0/README.md) records that
+release's checks. The [platform runbook](../deploy/postgres/README.md)
+defines the current adoption gate.
 
 ## 11. Testing and validation
 ### Active test projects
@@ -1263,11 +1207,11 @@ Historical v2.0 results remain in [validation-v2.0](validation-v2.0/README.md).
 ## 12. Operations and production readiness
 
 Version 2.0 retains the 1.9 production candidate safeguards; it is not a certified managed platform.
-Local Compose uses disposable PostgreSQL and Temporal dev-server SQLite; never
-use it as production persistence. No UI. Use actual managed PostgreSQL and a
-production Temporal cluster/namespace (or Temporal Cloud), HTTPS ingress,
-private routing and service identities. Validate disaster recovery and load
-before traffic.
+Local Compose uses one disposable PostgreSQL service with separate platform,
+Temporal persistence and visibility databases. Identity uses its own PostgreSQL
+service. Production deployments use managed credentials, private routing,
+HTTPS ingress and a provisioned Temporal cluster or Temporal Cloud. Validate
+disaster recovery and load before traffic.
 
 ### Configuration and trust
 

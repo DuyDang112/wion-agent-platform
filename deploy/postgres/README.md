@@ -19,24 +19,38 @@ roles.
 | Database state | Deployment action |
 | --- | --- |
 | Empty dedicated platform database with the provisioned roles | Run `migrate`. |
-| Exact legacy 001–008 schema with no EF history | Run legacy `verify`, then explicit `adopt-baseline`. |
+| Exact legacy 001–008 schema with no EF history | Use the platform migrator to `verify`, then run explicit `adopt-baseline`. |
 | Supported EF history and matching catalog | Run `migrate` again to verify the current chain. |
-| Earlier legacy release | Use the supported offline upgrade for that release and verify the final 001–008 contract before adoption. |
+| Earlier legacy release | Complete its supported offline cutover using the corresponding release. Then verify the final 001–008 contract before adoption. |
 | Partial or unexpected catalog, grants, seeds or history | Stop deployment and compare the restored database with the release contract. |
 
 ## Fresh local installation
 
 ```sh
-docker compose up -d --build --wait
+docker compose -p wionagent-current up -d --build --wait
 ```
 
-Compose waits for PostgreSQL connectivity, provisions the two local roles,
-runs the migration job, and then runs deployment bootstrap. The
-[Execution-only overlay](../../compose.execution.yaml) uses the same database,
+The PostgreSQL service listens on `postgres:5432` on the Compose network.
+Control and Execution share `wionagent`. Temporal uses `wion_temporal` for
+workflow state and `wion_temporal_visibility` for visibility data, both on
+the same PostgreSQL service. Temporal's role owns its two databases and
+the version-matched Temporal tools manage their schemas. The platform job
+owns the `wionagent` schema and history. [Temporal SQL deployment](https://docs.temporal.io/self-hosted-guide/small-deployment)
+
+Compose waits for PostgreSQL connectivity, provisions database roles,
+runs the platform and Temporal schema jobs, and creates the default
+Temporal namespace before starting the workers. Start with a fresh Compose
+project when moving from the previous SQLite-based demo. The PostgreSQL
+configuration begins with new Temporal stores, and provisioning rejects
+pairing an existing database with run records and missing Temporal stores.
+Set `WION_CONTROL_PORT`, `WION_TEMPORAL_PORT` and `WION_TEMPORAL_UI_PORT`
+when running alongside an existing local stack.
+
+The [Execution-only overlay](../../compose.execution.yaml) uses the same database,
 Temporal, migrator and bootstrap with Execution Plane services.
 
 ```sh
-docker compose -f compose.yaml -f compose.execution.yaml up -d --build --wait
+docker compose -p wionagent-current -f compose.yaml -f compose.execution.yaml up -d --build --wait
 ```
 
 For managed deployments, provision `wion_control` and `wion_runtime` as separate
@@ -77,13 +91,11 @@ shows the migration secret and workload boundary.
 4. Start compatible services and verify readiness. Use read-only canaries,
    then reconcile uncertain external outcomes before resuming admissions.
 
-For a retained 001–007 store, follow the
-[unified task cutover](../../docs/V2.3.md#cutover-to-the-unified-task-route)
-out of service before attempting adoption. Historical 008 requires terminal
-runs, replaces the old worker assignments and retains publication, receipts,
-ledger and outbox state. Bootstrap may then provision the intended Task Worker
-template and bootstrap project. Provision other approved project grants
-explicitly.
+Use the [current dag-v4 rollout](../../docs/V2.3.md#cutover-to-the-unified-task-route)
+and the unified Task Worker credential. For an earlier 001–007 store, complete
+the offline cutover using its release artifacts before adoption. The SQL
+sequence and its checksums are retained in Git revision `1bfbe71` as
+historical evidence.
 
 Recover a failed pre-commit operation by checking state and retrying the approved
 deployment step after resolving the blocker. After reopening, prefer a reviewed
@@ -111,6 +123,7 @@ bodies, so this release uses regular provider commands inside its own verified
 transaction. See the [phase evidence](../../docs/validation-persistence/README.md)
 for tool versions, artifact hashes and verification results.
 
-[Legacy scripts](legacy) retain their original bytes for an approved
-historical upgrade and disposable equivalence tests. Check them with
-`cd deploy/postgres/legacy && sha256sum -c SHA256SUMS`.
+Fresh installs, repeats, and explicit adoption all use Database.Migrations.
+The adoption tests use the same migrator to create disposable fixtures, and
+the release evidence records comparisons against the independently built
+historical databases.

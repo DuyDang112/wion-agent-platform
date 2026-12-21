@@ -48,6 +48,4 @@ public sealed partial class ExecutionFixture
         await output;
         return (process.ExitCode, await error);
     }
-
-    internal string RepositoryRoot => _root;
 }

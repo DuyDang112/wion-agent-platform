@@ -14,18 +14,17 @@ namespace WionAgent.Execution.E2E.Tests.Scenarios;
 public sealed class PlatformMigrationTests(ExecutionFixture fixture)
 {
     [E2EFact]
-    public async Task LegacyAdoptionRejectsDriftAndLockContentionAndPreservesPublishedBytes()
+    public async Task AdoptionRejectsDriftAndLockContentionAndPreservesPublishedBytes()
     {
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         var ct = deadline.Token;
         await using var database = await TestDatabase.CreateAsync(ct);
         var historyExists = """SELECT to_regclass('public."__EFMigrationsHistory"') IS NOT NULL""";
 
-        var legacy = Path.Combine(fixture.RepositoryRoot, "deploy/postgres/legacy");
-        var scripts = Directory.GetFiles(legacy, "00?-*.sql").Order(StringComparer.Ordinal).ToArray();
-        Assert.Equal(8, scripts.Length);
-        foreach (var script in scripts)
-            await database.ExecuteAsync(await File.ReadAllTextAsync(script, ct), ct);
+        var fresh = await fixture.RunMigrationAsync(database.Owner, ct, "migrate", "--database", database.Name);
+        Assert.True(fresh.ExitCode == 0, fresh.Error);
+        // Simulate the verified pre-EF shape in this disposable database.
+        await database.ExecuteAsync("""DROP TABLE public."__EFMigrationsHistory" """, ct);
 
         await database.ExecuteAsync("""
             INSERT INTO execution.published_versions(org, project, version_id, kind, digest, canonical_json)

@@ -270,3 +270,37 @@ The tested local migration image ID was
 `sha256:9db37c79c38fcc238a7f51a4a0510aae4c778a9a4c34acdc342f50a6fc8478bb`.
 The [runbook](../../deploy/postgres/README.md) records supported database
 states, the explicit adoption path, review commands and recovery ordering.
+
+## Current deployment on shared PostgreSQL
+
+The rollout uses the current dag-v4 and unified Task Worker contract. The
+historical SQL directory was removed from the active tree. Git revision
+`1bfbe71` retains the original scripts and their checksums. The adoption test
+now provisions its disposable fixture through Database.Migrations and
+removes only the fixture's EF history to simulate the independently verified
+pre-EF schema. The historical comparison and populated adoption in P2–P5
+used real 001–008 installations.
+
+Temporal Server 1.32.0, its schema tool and its UI run through the shared
+Compose configuration. PostgreSQL `postgres:5432` serves the platform,
+Temporal workflow state and Temporal visibility in distinct databases.
+Temporal owns its stores with the dedicated `wion_temporal` role. The
+platform history exists only in the platform database. The Temporal SQL
+versions were 1.19 for workflow state and 1.14 for visibility. Direct checks
+confirmed platform runtime and Control roles lack the tested cross-store
+connection grants. Provisioning rejected a populated platform test database
+with missing Temporal stores before creating either database.
+
+| Check | Observed result |
+| --- | --- |
+| Locked Release build, workflow unit tests, runtime unit tests and EF model drift | Build passed with zero warnings or errors. 85 workflow and 27 runtime tests passed. EF reported no pending changes. |
+| `CONFIGURATION=Release bash tests/run-e2e.sh` in isolated project `wionagent-postgres-test` on loopback ports 58434 and 60235 | 100 passed in 5.51 minutes, zero failures or skips. Both platform and Temporal used PostgreSQL 17.4. |
+| Full Compose smokes on project `wionagent-postgres-smoke` | Six refund routes, both PostgreSQL permissions checks, OpenIddict and protected ERP MCP passed. Temporal SQL Visibility retained all seven workflow records after a server restart. |
+| New local project `wionagent-current` | Started after the full test pass. Database.Migrations, Temporal schema, namespace and bootstrap jobs exited 0. The platform verifier accepted history `20261221081947_InitialPlatformBaseline` with EF product version 10.0.16. API readiness and UI responded and all six refund routes passed. |
+
+The first Temporal Server start required mounting its dynamic config file.
+After adding that file, the PostgreSQL-backed server and all checks above
+passed. The new local stack uses API port 48090, Temporal gRPC port 47233 and
+Temporal UI port 48233. The earlier local stack and its volumes remain
+available. This deployment used fresh data, mock inference and a synthetic
+connector.

@@ -26,7 +26,10 @@ Use Arrange/Act/Assert; assertions should describe a business invariant. Add gra
 
 Use a Release solution build and `CONFIGURATION=Release bash tests/run-e2e.sh`.
 The runner provisions local roles, and the fixture starts the deployment
-migrator for the dedicated test database. Set `WION_TEST_INITIALIZE=false`
+migrator for the dedicated test database. Temporal uses dedicated databases on
+the same disposable PostgreSQL service. Use a fresh Compose project for the
+full suite and set `WION_TEST_POSTGRES_PORT` and `WION_TEST_TEMPORAL_PORT` if
+the default loopback ports are in use. Set `WION_TEST_INITIALIZE=false`
 to verify an existing managed fixture. The synthetic connector uses a
 separate temporary database for observable external effects. For manual
 infrastructure, set `WION_TEST_E2E=true`, `WION_TEST_ADMIN_CONNECTION`,

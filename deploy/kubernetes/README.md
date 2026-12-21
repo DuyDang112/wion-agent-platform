@@ -7,8 +7,8 @@ shard. For the consolidated Task Worker, use the same template with a distinct
 name and labels, the task image, `WION_TASK_POOLS` and the tokens for each
 enabled pool. Keep the mutation-enabled tool deployment separate when process
 isolation is required. See the [Task Worker pool settings](../../src/ExecutionPlane/Workers/Execution.Task.Worker/README.md). Configure API
-separately behind HTTPS/OIDC ingress. Never attach Compose dev Temporal SQLite
-or local DB credentials to production.
+separately behind HTTPS/OIDC ingress. Use separately provisioned Temporal persistence and
+managed credentials for production.
 
 The [v2.3 guide](../../docs/V2.3.md#upgrade-and-rollback) describes the drain,
 execution migration and feature flag sequence. Configure the HTTP origin and
