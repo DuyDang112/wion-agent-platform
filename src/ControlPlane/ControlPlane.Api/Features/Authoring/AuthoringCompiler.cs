@@ -30,7 +30,8 @@ internal sealed class AuthoringCompiler(BusinessCatalog catalog, ControlDatabase
         };
         await using var c = await db.OpenAsync(ct);
         await using var tx = await c.BeginTransactionAsync(ct);
-        var registry = await McpRegistry.ReadCapabilitiesAsync(c, tx, db.Scope, ct);
+        var registry = await McpRegistry.ReadCapabilitiesAsync(c, tx, db.Scope,
+            agent.AgentProfile?.ReadOnlyFunction is { } function ? [function] : [], ct);
         if (agent.ModelVersionId is { } model && await ModelRegistry.ReadAsync(c, tx, db.Scope, model, ct) is null)
             throw new DefinitionException("Agent model is not entitled.");
         _ = new WorkflowCompiler().Compile(probe, [.. catalog.Capabilities, .. registry, agent]);
@@ -39,15 +40,15 @@ internal sealed class AuthoringCompiler(BusinessCatalog catalog, ControlDatabase
     internal async Task<PreparedAuthoring> PrepareAsync(AuthoringRequest request, NpgsqlConnection c,
         NpgsqlTransaction tx, CancellationToken ct)
     {
-        if (request.Workflow is null || request.Provider is not (null or "mock" or "openai" or "anthropic" or "local") ||
+        if (request.Workflow?.Nodes is not { Length: >= 1 and <= 32 } nodes ||
+            request.Provider is not (null or "mock" or "openai" or "anthropic" or "local") ||
             request.Agents is not { Length: <= 8 } || request.AgentDrafts is not { Length: <= 8 } ||
             request.Agents.Length + request.AgentDrafts.Length > 8 ||
             request.Agents.Any(a => a is null || a.Kind != "agent" || a.HandlerKey is not null) ||
             request.AgentDrafts.Any(p => p is null || p.Id == Guid.Empty || p.Revision < 1) ||
             request.AgentDrafts.Select(p => p.Id).Distinct().Count() != request.AgentDrafts.Length)
             throw new DefinitionException("Invalid authoring bundle.");
-        var registry = await McpRegistry.ReadCapabilitiesAsync(c, tx, db.Scope, ct);
-        var capabilities = catalog.Capabilities.Concat(request.Agents).Concat(registry).ToList();
+        var capabilities = catalog.Capabilities.Concat(request.Agents).ToList();
         var taskPins = request.TaskVersions ?? [];
         if (taskPins.Length > 32 || taskPins.Any(pin => pin is null || pin.VersionId == Guid.Empty ||
             pin.Digest is not { Length: 64 } || pin.Digest.Any(c => c is not (>= '0' and <= '9' or >= 'a' and <= 'f'))) ||
@@ -71,6 +72,12 @@ internal sealed class AuthoringCompiler(BusinessCatalog catalog, ControlDatabase
                 throw new DraftConflictException();
             capabilities.Add(JsonSerializer.Deserialize<CapabilityDefinition>(raw, DraftJson.Options)!);
         }
+        var agents = nodes.Where(node => node?.Type == "agent").Select(node => node.Uses).ToHashSet(StringComparer.Ordinal);
+        var toolReferences = nodes.Where(node => node?.Type is "task" or "tool").Select(node => node.Uses)
+            .Concat(capabilities.Where(capability => agents.Contains(capability.Reference))
+                .Select(capability => capability.AgentProfile?.ReadOnlyFunction))
+            .OfType<string>().Distinct(StringComparer.Ordinal).ToArray();
+        capabilities.AddRange(await McpRegistry.ReadCapabilitiesAsync(c, tx, db.Scope, toolReferences, ct));
         var plan = new WorkflowCompiler().Compile(request.Workflow, capabilities);
         if (!taskPins.Select(pin => pin.VersionId).ToHashSet().SetEquals(plan.Nodes
             .Where(node => node.TaskKind is not (null or TaskKind.Mcp)).Select(node => node.CapabilityVersionId!.Value)))

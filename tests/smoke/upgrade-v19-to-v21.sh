@@ -93,6 +93,8 @@ psql -f deploy/postgres/005-provider-connections.sql >>"$d/migrations.log" 2>&1
 echo '005 applied to populated v2.0 schema.'
 psql -f deploy/postgres/006-mcp-refresh.sql >>"$d/migrations.log" 2>&1
 echo '006 applied to populated v2.1 schema.'
+psql -f deploy/postgres/007-declarative-tasks.sql >>"$d/migrations.log" 2>&1
+echo '007 applied to populated v2.2 schema.'
 psql -f tests/smoke/provider-mcp-permissions.sql >>"$d/migrations.log" 2>&1
 psql -f tests/smoke/model-catalog-permissions.sql >>"$d/migrations.log" 2>&1
 echo 'Catalog DB role grants, immutable columns and tenant RLS verified.'

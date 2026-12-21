@@ -26,6 +26,8 @@ internal sealed class ConnectionCommands(ControlDatabase db, ProviderCredentialV
 
         await using var connection = await db.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
+        if (!await DirectorySql.LockAdminAsync(connection, transaction, db.Scope.OrganizationId, db.Scope.ProjectId, actor, ct))
+            return ApiResults.Error("admin_required", 403);
         await DeclarativeTaskStore.LockProjectAsync(connection, transaction, db.Scope, true, ct);
         await using (var root = db.Command(connection, transaction, """
             INSERT INTO execution.http_connections(org,project,id,name) VALUES(@org,@project,@id,@name)
@@ -66,6 +68,8 @@ internal sealed class ConnectionCommands(ControlDatabase db, ProviderCredentialV
 
         await using var connection = await db.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
+        if (!await DirectorySql.LockAdminAsync(connection, transaction, db.Scope.OrganizationId, db.Scope.ProjectId, actor, ct))
+            return ApiResults.Error("admin_required", 403);
         await DeclarativeTaskStore.LockProjectAsync(connection, transaction, db.Scope, true, ct);
         var configuration = await ReadVersionAsync(connection, transaction, id, request.ConnectionVersionId, ct);
         if (configuration is null) return Results.NotFound();
@@ -81,6 +85,8 @@ internal sealed class ConnectionCommands(ControlDatabase db, ProviderCredentialV
         if (id == Guid.Empty || !ValidRevision(request.ExpectedRevision)) return ApiResults.Invalid();
         await using var connection = await db.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
+        if (!await DirectorySql.LockAdminAsync(connection, transaction, db.Scope.OrganizationId, db.Scope.ProjectId, actor, ct))
+            return ApiResults.Error("admin_required", 403);
         await DeclarativeTaskStore.LockProjectAsync(connection, transaction, db.Scope, true, ct);
         await using var update = db.Command(connection, transaction, """
             UPDATE execution.http_connections SET enabled=@enabled,revision=revision+1
@@ -102,6 +108,8 @@ internal sealed class ConnectionCommands(ControlDatabase db, ProviderCredentialV
 
         await using var connection = await db.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
+        if (!await DirectorySql.LockAdminAsync(connection, transaction, db.Scope.OrganizationId, db.Scope.ProjectId, actor, ct))
+            return ApiResults.Error("admin_required", 403);
         await DeclarativeTaskStore.LockProjectAsync(connection, transaction, db.Scope, true, ct);
         var version = await ReadVersionAsync(connection, transaction, id, request.ConnectionVersionId, ct);
         if (version is null) return Results.NotFound();

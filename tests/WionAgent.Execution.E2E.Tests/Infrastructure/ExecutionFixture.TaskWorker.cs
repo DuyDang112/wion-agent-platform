@@ -7,14 +7,14 @@ namespace WionAgent.Execution.E2E.Tests.Infrastructure;
 
 public sealed partial class ExecutionFixture
 {
-    internal async Task GrantFixtureOrganizationAdminAsync()
+    internal async Task GrantFixtureOrganizationAdminAsync(TestTenant? tenant = null)
     {
         await using var connection = await _admin.OpenConnectionAsync();
         await using var grant = new NpgsqlCommand("""
             INSERT INTO control.org_members(org,subject,role) VALUES(@org,'local:platform-admin','admin')
             ON CONFLICT DO NOTHING
             """, connection);
-        grant.Parameters.AddWithValue("org", Tenant.Scope.OrganizationId);
+        grant.Parameters.AddWithValue("org", (tenant ?? Tenant).Scope.OrganizationId);
         await grant.ExecuteNonQueryAsync();
     }
 

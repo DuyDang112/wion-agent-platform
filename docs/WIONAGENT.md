@@ -1,5 +1,8 @@
 # WionAgent Platform — v2.0 system documentation
 
+> Current candidate topology, task authoring, configuration and migration are
+> in [V2.3](V2.3.md). Authenticated MCP and OpenIddict are in [V2.2](V2.2.md).
+
 > **v2.1 preview overlay:** Read [V2.1](V2.1.md) first for organization provider credentials, per-agent models, MCP registry, IdentityPlane, migration 005 and new validation status. The remaining sections document the v2.0 foundation; historical validation only applies to v2.0. Conflicts are superseded by the v2.1 overlay.
 
 This is the foundation system manual for developers, platform and

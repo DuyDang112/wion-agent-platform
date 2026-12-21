@@ -15,6 +15,9 @@ public sealed class DynamicStepJournal(
     {
         await using var c = await Db.OpenAsync(db, scope.Project, ct);
         await using var tx = await c.BeginTransactionAsync(ct);
+        if (result.Status == "completed" && auth.BoundActivityType is
+            (DynamicExecution.BusinessActivity or DynamicExecution.ToolActivity))
+            await DeclarativeTaskStore.LockProjectAsync(c, tx, scope.Project, false, ct);
         var run = await DynamicStepRows.LockRunAsync(c, tx, scope, ct);
         if (run is not { } current || current.State is not ("accepted" or "running") ||
             !await auth.CheckDbAsync(c, tx, scope, ct)) return Denied();
@@ -46,6 +49,16 @@ public sealed class DynamicStepJournal(
                 if (pending?.Receipt.State is ModelCallState.Dispatching or ModelCallState.UnknownOutcome)
                     result = new("needs_reconciliation", null, null, "model_outcome_unknown");
             }
+        }
+
+        if (result.Status == "completed" && node.TaskKind is not null)
+        {
+            var capability = await CapabilityReader.ReadAsync(c, tx, scope.Project, node, ct);
+            if (capability is null || node.CapabilityVersionId is not { } version) return Denied();
+            var allowed = node.TaskKind == TaskKind.Mcp
+                ? await McpRegistry.AllowsAsync(c, tx, scope.Project, version, capability.HandlerKey!, ct)
+                : await DeclarativeTaskStore.AllowsAsync(c, tx, scope.Project, version, capability, ct);
+            if (!allowed) result = new("failed", null, null, "task_release_denied");
         }
 
         string? next = null;

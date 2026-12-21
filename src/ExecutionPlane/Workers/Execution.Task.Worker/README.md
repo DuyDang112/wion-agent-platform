@@ -27,9 +27,9 @@ for their enabled pools. A process can access the credentials for every pool it
 hosts. To isolate mutation-enabled tools, deploy one Task Worker profile with
 `WION_TASK_POOLS=workflow,activity` and another with `WION_TASK_POOLS=tool`.
 The tool profile also requires explicit worker and project mutation opt-in for
-approved legacy mutations.
+approved mutations. See [HTTP and legacy module configuration](../../../../docs/V2.3.md#http-configuration).
 
 For upgrade and rollback, stop admissions, drain active workflows, and stop all
 prior execution workers before starting the replacement pollers. Keep the existing
-database, Temporal namespace and shard configuration. An offline host-only
-rollback can restart the v2.2 binaries after the new pollers have stopped.
+database, Temporal namespace and shard configuration. See the
+[v2.3 rollout and rollback procedure](../../../../docs/V2.3.md#upgrade-and-rollback).

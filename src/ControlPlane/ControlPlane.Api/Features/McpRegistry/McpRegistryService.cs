@@ -101,6 +101,10 @@ internal sealed class McpRegistryService(ControlDatabase db, ProviderCredentialV
                   AND auth_mode=@mode AND (@revision=0 OR (enabled AND revision=@revision)))
                   AND NOT EXISTS(SELECT 1 FROM execution.mcp_tools WHERE org=@org AND project=@project
                     AND capability_json::jsonb->>'Name'=@localName AND (capability_json::jsonb->>'Version')::int=@localVersion)
+                  AND NOT EXISTS(SELECT 1 FROM execution.definition_keys k
+                    JOIN execution.task_versions t ON (k.org,k.project,k.version_id)=(t.org,t.project,t.capability_version)
+                    WHERE k.org=@org AND k.project=@project AND k.kind='capability'
+                        AND k.name=@localName AND k.version=@localVersion)
                 ON CONFLICT DO NOTHING
                 """, ("id", request.Id), ("connection", request.ConnectionId), ("mode", request.AuthMode), ("version", pin.Id), ("name", request.RemoteName),
                 ("desc", request.Description), ("raw", raw), ("digest", pin.Digest), ("localName", cap.Name),

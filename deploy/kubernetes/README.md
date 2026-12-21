@@ -10,6 +10,11 @@ isolation is required. See the [Task Worker pool settings](../../src/ExecutionPl
 separately behind HTTPS/OIDC ingress. Never attach Compose dev Temporal SQLite
 or local DB credentials to production.
 
+The [v2.3 guide](../../docs/V2.3.md#upgrade-and-rollback) describes the drain,
+execution migration and feature flag sequence. Configure the HTTP origin and
+token-route allowlists in the API and tool profile and limit that profile's
+egress to operator-approved origins.
+
 The Secret provides WION_CONNECTION (verified TLS), WION_AGENT_TOKEN,
 WION_ARTIFACT_KEY_BASE64/ID, provider credential key/ID if needed,
 TEMPORAL_ADDRESS/NAMESPACE and managed API key or mounted TLS cert paths.

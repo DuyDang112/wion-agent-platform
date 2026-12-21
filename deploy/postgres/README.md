@@ -13,10 +13,12 @@ only run on a fresh data volume. Runtime/control users must remain non-owner.
 - 006: persisted MCP refresh credential generations and claims.
 - 007: scoped HTTP connections, immutable task and operation bindings, and task permissions.
 
-Existing **v2.2**: stop admission, drain active work, and stop each previous
-execution host. Back up PostgreSQL and Temporal, then apply only
+Existing **v2.2**: stop admission, drain active work, and stop Control Plane,
+the dispatcher, and each previous execution host. Back up PostgreSQL and Temporal, then apply only
 `007-declarative-tasks.sql` as the migration owner. This migration preserves
 published definitions, pending budget holds, receipts and outbox commands.
+The [v2.3 upgrade and rollback guide](../../docs/V2.3.md#upgrade-and-rollback)
+details the readiness checks and when to enable declarative authoring.
 
 Existing **v2.0**: drain workers, stop hosts, backup DB and Temporal plus keys,
 then apply 005, 006 and 007 in order. Old per-project credentials are

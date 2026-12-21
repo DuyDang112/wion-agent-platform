@@ -1,8 +1,8 @@
 # WionAgent Platform v2.3 development candidate
 
-See the [MCP and OpenIddict lifecycle guide](docs/V2.2.md) and
-[v2.2 release validation](docs/validation-v2.2/README.md). The v2.1 guide
-documents the preview baseline.
+See the [v2.3 execution and declarative tasks guide](docs/V2.3.md), the
+[refactor validation report](docs/validation-v2.3/README.md) and the
+[MCP and OpenIddict lifecycle guide](docs/V2.2.md).
 
 Multi-tenant agent/workflow infrastructure · .NET 10 · MAF · Temporal ·
 PostgreSQL · ASP.NET Core + Swagger · OpenIddict (new identity host).
@@ -10,10 +10,9 @@ PostgreSQL · ASP.NET Core + Swagger · OpenIddict (new identity host).
 The execution fleet consists of [Execution.Agent.Worker](src/ExecutionPlane/Workers/Execution.Agent.Worker/README.md),
 [Execution.Task.Worker](src/ExecutionPlane/Workers/Execution.Task.Worker/README.md) and the independent
 Durable Dispatch Worker. Existing Temporal queue and workflow identities are preserved.
-See the [refactor validation report](docs/validation-v2.3/README.md).
 
 - [v2.1 changes, rules, ERD, flows and how to test](docs/V2.1.md)
-- [Complete v2.0 baseline system manual, amended by v2.1](docs/WIONAGENT.md)
+- [System manual and release overlays](docs/WIONAGENT.md)
 - [Architecture](architecture.MD)
 - [PostgreSQL migration](deploy/postgres/README.md)
 - [Angular Control Plane Console](src/ControlPlane/ControlPlane.Web/README.md)
@@ -40,6 +39,9 @@ Use the existing explicit local demo token, not production credentials.
 
 For OpenIddict and the protected ERP connector, see the
 [development stack and smoke](docs/V2.2.md#deployment-and-examples).
+The [declarative refund example](examples/declarative-refund/README.md) covers
+HTTP lookup, rules and approvals through YAML and the Control Plane with zero
+model calls, plus a protected MCP task alias.
 
 No shared provider API key; organization admins own keys and model entitlements.
 The existing platform catalog continues to own immutable model/rate-card metadata.

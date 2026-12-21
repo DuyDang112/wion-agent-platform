@@ -19,6 +19,8 @@
 
 - Shared worker fleet discovers assigned projects; preserve exact queue/workflow identities. Do not introduce per-project host or Npgsql pools.
 - Execution.Task.Worker binds each attempt to the verified workflow, activity or tool pool before resolving that pool's credential. Keep separate slot budgets and readiness per logical pool.
+- Route task aliases through existing activity identities. Bind exact task, operation and connection versions on publication. Recheck live grants before dispatch and result release under the project-policy lock.
+- Use approved HTTP origins and typed bindings. Persist send-once receipts through IToolInvoker. Keep pure tasks deterministic and bounded. Agent functions remain activity-local and read-only.
 - Project policy locks precede run locks, budget transactions keep org then project order. Never rewrite immutable model prices or reset pending holds.
 
 
@@ -30,4 +32,4 @@
 - Test against fresh PostgreSQL and Temporal, preserve full prior regression suite, exercise upgrade with v1.9 data, distinguish mock verification from real-provider/production validation.
 - Platform catalog is global immutable metadata; only verified platform admin can register or change global enable state. Org/project entitlements are independent CAS grants. All three must permit exact model version including built-ins; provider flag is additional restriction, not a grant.
 - Live model checks use shared advisory transaction lock keyed by model version; governance writes use exclusive lock; project-policy lock precedes model lock. Never hold across RPC. Missing/revoked grant denies fresh publish/admission/claim. Replay existing receipt never resends or re-prices.
-- Fresh SQL scripts 001–004 apply once on empty DB. Existing v1.9 database applies only 004 offline. Never regenerate previous immutable versions or migrate partially active hosts.
+- Fresh SQL scripts 001–007 apply once on empty DB. Existing v2.2 applies only 007 offline. Use the documented migration sequence for older databases. Never regenerate previous immutable versions or migrate partially active hosts.

@@ -62,6 +62,11 @@ internal sealed class TaskRegistryCommands(ControlDatabase db, SaveDraft drafts,
             var metadata = Describe(capability);
             if (catalog.Capabilities.Any(registered => registered.Reference == metadata.Reference))
                 return ApiResults.Conflict();
+            await using (var registered = db.Command(connection, transaction, """
+                SELECT EXISTS(SELECT 1 FROM execution.mcp_tools WHERE org=@org AND project=@project
+                    AND capability_json::jsonb->>'Reference'=@reference)
+                """, ("reference", metadata.Reference)))
+                if ((bool?)await registered.ExecuteScalarAsync(ct) == true) return ApiResults.Conflict();
             await using (var existing = db.Command(connection, transaction, """
                 SELECT version_id FROM execution.definition_keys WHERE org=@org AND project=@project
                     AND kind='capability' AND name=@name AND version=@version
@@ -113,6 +118,8 @@ internal sealed class TaskRegistryCommands(ControlDatabase db, SaveDraft drafts,
         if (id == Guid.Empty || request.ExpectedRevision is < 1 or long.MaxValue) return ApiResults.Invalid();
         await using var connection = await db.OpenAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
+        if (!await DirectorySql.LockAdminAsync(connection, transaction, db.Scope.OrganizationId, db.Scope.ProjectId, actor, ct))
+            return ApiResults.Error("admin_required", 403);
         await DeclarativeTaskStore.LockProjectAsync(connection, transaction, db.Scope, true, ct);
         await using var update = db.Command(connection, transaction, """
             UPDATE execution.task_permissions SET enabled=@enabled,revision=revision+1
@@ -134,7 +141,7 @@ internal sealed class TaskRegistryCommands(ControlDatabase db, SaveDraft drafts,
             operation = await DeclarativeTaskStore.ResolveOperationAsync(connection, transaction, db.Scope, service, reference, ct);
         if (definition.Kind == "mcp" && definition.Spec.ToolRef is { } tool)
         {
-            var tools = await McpRegistry.ReadCapabilitiesAsync(connection, transaction, db.Scope, ct, tool);
+            var tools = await McpRegistry.ReadCapabilitiesAsync(connection, transaction, db.Scope, [tool], ct);
             if (tools.Length == 1) mcp = tools[0];
         }
         return TaskCompiler.Normalize(definition, operation, mcp);
