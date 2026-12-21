@@ -1,6 +1,6 @@
 using WionAgent.Runtime.Infrastructure.Dynamic;
 using Microsoft.Extensions.DependencyInjection;
-using Npgsql;
+using WionAgent.Persistence.PostgreSql.Tenancy;
 using WionAgent.BuildingBlocks.Application;
 using WionAgent.Runtime.Abstractions;
 using WionAgent.Runtime.Abstractions.Execution;
@@ -37,9 +37,7 @@ public static class PostgreSqlRegistration
         Func<ProjectScopeSelection, IServiceProvider, ExecutionHostIdentity> resolveIdentity)
     {
         ProductionConfiguration.ValidateDatabase(connectionString);
-        var config = new NpgsqlConnectionStringBuilder(connectionString);
-        if (config.NoResetOnClose || config.Multiplexing) throw new InvalidOperationException("Scoped connections require reset and no multiplexing.");
-        services.AddSingleton(_ => NpgsqlDataSource.Create(config.ConnectionString));
+        services.AddSingleton(_ => ScopedPostgresConnection.CreateDataSource(connectionString));
         if (worker) services.AddHostedService<WorkerOperationsProbe>();
         services.AddScoped<ProjectScopeSelection>();
         services.AddScoped(sp =>

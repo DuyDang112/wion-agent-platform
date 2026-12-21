@@ -1,6 +1,7 @@
 using WionAgent.BuildingBlocks.Domain;
 using System.Text.Json;
 using Npgsql;
+using WionAgent.Persistence.PostgreSql.Transactions;
 using WionAgent.Runtime.Abstractions;
 
 namespace WionAgent.Runtime.Infrastructure;
@@ -34,12 +35,14 @@ public sealed partial class ToolCallStore
     public async Task MarkUnknownAsync(ExecutionScope scope, CancellationToken ct)
     {
         await using var c = await Db.OpenAsync(db, scope.Project, ct);
-        await using var tx = await c.BeginTransactionAsync(ct);
-        if (!await PostgresRunStore.IsActiveAsync(c, tx, scope, true, ct) ||
-            !await auth.CheckDbAsync(c, tx, scope, ct)) return;
-        var row = await ReadAsync(c, tx, scope, ct);
-        if (row?.Attempt != scope.AttemptNo) return;
-        await SetUnknownAsync(c, tx, scope, ct);
-        await tx.CommitAsync(ct);
+        await PostgresTransactionRunner.RunAsync(c, async (tx, token) =>
+        {
+            if (!await PostgresRunStore.IsActiveAsync(c, tx, scope, true, token) ||
+                !await auth.CheckDbAsync(c, tx, scope, token)) return false;
+            var row = await ReadAsync(c, tx, scope, token);
+            if (row?.Attempt != scope.AttemptNo) return false;
+            await SetUnknownAsync(c, tx, scope, token);
+            return true;
+        }, ct);
     }
 }

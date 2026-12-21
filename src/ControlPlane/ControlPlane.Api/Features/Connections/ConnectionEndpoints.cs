@@ -38,12 +38,3 @@ internal static class ConnectionEndpoints
             .RequireAuthorization("project-admin").Produces(200).Produces(403).Produces(404).Produces(409).Produces(503);
     }
 }
-
-internal sealed class HttpConnectionRow : ScopedRow
-{
-    public Guid Id { get; init; }
-    public string Name { get; init; } = "";
-    public bool Enabled { get; init; }
-    public long Revision { get; init; }
-    public Guid? CredentialVersion { get; init; }
-}

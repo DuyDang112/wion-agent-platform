@@ -1,11 +1,11 @@
-namespace WionAgent.ControlPlane.Api;
+namespace WionAgent.Persistence.PostgreSql.Reads;
 
-internal abstract class ScopedRow
+public abstract class ScopedRow
 {
     public Guid Org { get; set; }
     public Guid Project { get; set; }
 }
-internal sealed class DraftRow : ScopedRow
+public sealed class DraftRow : ScopedRow
 {
     public Guid Id { get; set; }
     public string Kind { get; set; } = "";
@@ -17,7 +17,7 @@ internal sealed class DraftRow : ScopedRow
     public long? PublishedRevision { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 }
-internal sealed class VersionRow : ScopedRow
+public sealed class VersionRow : ScopedRow
 {
     public Guid VersionId { get; set; }
     public string Kind { get; set; } = "";
@@ -25,19 +25,19 @@ internal sealed class VersionRow : ScopedRow
     public string CanonicalJson { get; set; } = "";
     public DateTimeOffset PublishedAt { get; set; }
 }
-internal sealed class DeploymentRow : ScopedRow
+public sealed class DeploymentRow : ScopedRow
 {
     public Guid DeploymentId { get; set; }
     public string Digest { get; set; } = "";
     public string CanonicalJson { get; set; } = "";
     public DateTimeOffset PublishedAt { get; set; }
 }
-internal sealed class DeploymentAccessRow : ScopedRow
+public sealed class DeploymentAccessRow : ScopedRow
 {
     public Guid DeploymentId { get; set; }
     public bool Enabled { get; set; }
 }
-internal sealed class AuditRow : ScopedRow
+public sealed class AuditRow : ScopedRow
 {
     public Guid Id { get; set; }
     public string Actor { get; set; } = "";
@@ -46,7 +46,7 @@ internal sealed class AuditRow : ScopedRow
     public long? Revision { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 }
-internal sealed class RunRow : ScopedRow
+public sealed class RunRow : ScopedRow
 {
     public Guid RunId { get; set; }
     public Guid DeploymentId { get; set; }
@@ -57,14 +57,14 @@ internal sealed class RunRow : ScopedRow
     public long Revision { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 }
-internal sealed class KnowledgeAccessRow : ScopedRow
+public sealed class KnowledgeAccessRow : ScopedRow
 {
     public Guid DeploymentId { get; set; }
     public Guid DocumentVersion { get; set; }
     public string Digest { get; set; } = "";
     public bool Enabled { get; set; }
 }
-internal sealed class ConversationRow : ScopedRow
+public sealed class ConversationRow : ScopedRow
 {
     public Guid ConversationId { get; set; }
     public Guid DeploymentId { get; set; }
@@ -72,7 +72,7 @@ internal sealed class ConversationRow : ScopedRow
     public DateTimeOffset ExpiresAt { get; set; }
     public long Revision { get; set; }
 }
-internal sealed class UsageRow : ScopedRow
+public sealed class UsageRow : ScopedRow
 {
     public Guid RunId { get; set; }
     public Guid CallId { get; set; }
@@ -82,7 +82,7 @@ internal sealed class UsageRow : ScopedRow
     public Guid PriceVersion { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 }
-internal sealed class BudgetRow
+public sealed class BudgetRow
 {
     public Guid Org { get; set; }
     public Guid Account { get; set; }
@@ -91,4 +91,13 @@ internal sealed class BudgetRow
     public decimal ReservedUsd { get; set; }
     public decimal SpentUsd { get; set; }
     public bool Blocked { get; set; }
+}
+
+public sealed class HttpConnectionRow : ScopedRow
+{
+    public Guid Id { get; init; }
+    public string Name { get; init; } = "";
+    public bool Enabled { get; init; }
+    public long Revision { get; init; }
+    public Guid? CredentialVersion { get; init; }
 }

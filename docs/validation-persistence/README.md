@@ -185,3 +185,18 @@ is reproducible with `psql -X -qAt -v ON_ERROR_STOP=1`, using
 `PGOPTIONS='-c search_path=pg_catalog'` and connecting as the platform owner.
 The accepted fingerprints are stored as embedded release inputs. They include
 the PostgreSQL locale, role privileges and application-object owners.
+
+## P4 scoped persistence
+
+Locked restore and Release build passed. Eleven targeted E2E cases passed on
+EF-provisioned PostgreSQL and real Temporal, covering draft CAS and scoped
+reads, four independent workflow paths, unknown connector outcome, and the
+shared transaction test. The test alternates two tenants in a size-one Control
+pool, checks unbound RLS after reset, and enlists an EF read in the same
+transaction as an explicit SQL write. It verifies read-your-writes, commit,
+rollback and cancellation against durable rows.
+
+The first focused run exposed that EF's runtime type-mapping lookup cannot
+initialize on a standalone canonical model. The projections now read the
+explicit relational store types from the canonical configuration. The full
+focused set passed on the next run.

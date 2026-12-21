@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using Npgsql;
+using WionAgent.Persistence.PostgreSql.Transactions;
 using WionAgent.Workflow.Compiler;
 
 namespace WionAgent.ControlPlane.Api;
@@ -52,14 +53,16 @@ internal sealed class SaveDraft(ControlDatabase db, AuthoringCompiler compiler)
     {
         if (expected < 1 || expected == long.MaxValue) return ApiResults.Invalid();
         await using var c = await db.OpenAsync(ct);
-        await using var tx = await c.BeginTransactionAsync(ct);
-        await using var cmd = db.Command(c, tx, """
-            UPDATE control.drafts SET archived=true,revision=revision+1,updated_at=clock_timestamp()
-            WHERE org=@org AND project=@project AND id=@id AND revision=@expected AND NOT archived RETURNING revision
-            """, ("id", id), ("expected", expected));
-        if (await cmd.ExecuteScalarAsync(ct) is not long revision) return ApiResults.Conflict();
-        await db.AuditAsync(c, tx, actor, "draft.archived", id, revision, ct);
-        await tx.CommitAsync(ct);
-        return Results.NoContent();
+        var archived = await PostgresTransactionRunner.RunAsync(c, async (tx, token) =>
+        {
+            await using var cmd = db.Command(c, tx, """
+                UPDATE control.drafts SET archived=true,revision=revision+1,updated_at=clock_timestamp()
+                WHERE org=@org AND project=@project AND id=@id AND revision=@expected AND NOT archived RETURNING revision
+                """, ("id", id), ("expected", expected));
+            if (await cmd.ExecuteScalarAsync(token) is not long revision) return false;
+            await db.AuditAsync(c, tx, actor, "draft.archived", id, revision, token);
+            return true;
+        }, ct);
+        return archived ? Results.NoContent() : ApiResults.Conflict();
     }
 }

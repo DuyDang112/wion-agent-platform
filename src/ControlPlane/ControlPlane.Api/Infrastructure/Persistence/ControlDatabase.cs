@@ -22,10 +22,10 @@ internal sealed class ControlDatabase(ControlConnectionPool pool, ProjectScope s
         foreach (var (key, value) in parameters) cmd.Parameters.AddWithValue(key, value);
         return cmd;
     }
-    internal async Task<T> ReadAsync<T>(Func<ControlReadContext, CancellationToken, Task<T>> read, CancellationToken ct)
+    internal async Task<T> ReadAsync<T>(Func<ControlReadDbContext, CancellationToken, Task<T>> read, CancellationToken ct)
     {
         await using var c = await OpenAsync(ct);
-        await using var context = new ControlReadContext(new DbContextOptionsBuilder<ControlReadContext>()
+        await using var context = new ControlReadDbContext(new DbContextOptionsBuilder<ControlReadDbContext>()
             .UseNpgsql(c).UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking).Options, Scope);
         return await read(context, ct);
     }

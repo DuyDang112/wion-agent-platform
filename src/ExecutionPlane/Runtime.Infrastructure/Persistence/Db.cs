@@ -1,23 +1,13 @@
 using Npgsql;
 using WionAgent.BuildingBlocks.Domain;
+using WionAgent.Persistence.PostgreSql.Tenancy;
 using WionAgent.Runtime.Abstractions;
 namespace WionAgent.Runtime.Infrastructure;
 
 internal static class Db
 {
-    internal static async Task<NpgsqlConnection> OpenAsync(NpgsqlDataSource db, ProjectScope scope, CancellationToken ct)
-    {
-        var c = await db.OpenConnectionAsync(ct);
-        try
-        {
-            await using var cmd = new NpgsqlCommand("SELECT set_config('wion.org',@org,false), set_config('wion.project',@project,false)", c);
-            cmd.Parameters.AddWithValue("org", scope.OrganizationId.ToString());
-            cmd.Parameters.AddWithValue("project", scope.ProjectId.ToString());
-            await cmd.ExecuteNonQueryAsync(ct);
-            return c;
-        }
-        catch { await c.DisposeAsync(); throw; }
-    }
+    internal static Task<NpgsqlConnection> OpenAsync(NpgsqlDataSource db, ProjectScope scope, CancellationToken ct) =>
+        ScopedPostgresConnection.OpenAsync(db, scope, ct);
     internal static NpgsqlCommand Command(NpgsqlConnection c, NpgsqlTransaction? tx, ProjectScope scope, Guid run, string sql,
         params (string Name, object Value)[] parameters)
     {

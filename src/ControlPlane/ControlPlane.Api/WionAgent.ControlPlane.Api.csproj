@@ -8,7 +8,7 @@
     <EmbeddedResource Include="../../../definitions/agents/*.yaml" LogicalName="agents/%(Filename)%(Extension)" />
     <PackageReference Include="Swashbuckle.AspNetCore" />
     <PackageReference Include="Microsoft.OpenApi" />
-    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <ProjectReference Include="../../Persistence/Persistence.PostgreSql/WionAgent.Persistence.PostgreSql.csproj" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
     <ProjectReference Include="../../Workflow/Workflow.Serialization/WionAgent.Workflow.Serialization.csproj" />
     <ProjectReference Include="../../../modules/Business.OrderManagement/WionAgent.Business.OrderManagement.csproj" />

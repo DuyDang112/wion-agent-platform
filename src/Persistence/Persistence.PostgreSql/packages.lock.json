@@ -118,6 +118,9 @@
         "resolved": "10.0.0",
         "contentHash": "inRnbpCS0nwO/RuoZIAqxQUuyjaknOOnCEZB55KSMMjRhl0RQDttSmLSGsUJN3RQ3ocf5NDLFd2mOQViHqMK5w=="
       },
+      "wionagent.buildingblocks.domain": {
+        "type": "Project"
+      },
       "Npgsql": {
         "type": "CentralTransitive",
         "requested": "[10.0.0, )",

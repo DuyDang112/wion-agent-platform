@@ -278,10 +278,14 @@
           "System.Composition.Runtime": "9.0.0"
         }
       },
+      "wionagent.buildingblocks.domain": {
+        "type": "Project"
+      },
       "wionagent.persistence.postgresql": {
         "type": "Project",
         "dependencies": {
-          "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.0, )"
+          "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.0, )",
+          "WionAgent.BuildingBlocks.Domain": "[1.0.0, )"
         }
       },
       "Npgsql": {
