@@ -221,3 +221,25 @@ then passed. The 50 platform table digests were unchanged, with SHA-256
 The PostgreSQL and Temporal named volumes retained their original identities.
 The new migration job and bootstrap exited 0 during restart on those volumes,
 and all three replacement execution probes returned HTTP 200 again.
+
+## P6 regression and deployment checks
+
+| Command or scenario | Observed result |
+| --- | --- |
+| Locked restore and Release solution build | Passed for 26 projects, zero build warnings or errors. |
+| Release workflow and runtime unit tests, and EF model drift check | 85 workflow and 27 runtime passes, zero failures or skips. EF reported no pending model changes. |
+| Release `dotnet test tests/WionAgent.Execution.E2E.Tests --no-build --no-restore` against isolated PostgreSQL and Temporal | 100 passed in 5.27 minutes, zero failures or skips. The same isolated database first passed the two focused cases and then exercised repeat migration during the full suite. |
+| Latest focused migration tests | Both passed again after adding original-key decryptability and wrong-key and wrong-scope denial. Artifact and legacy provider credential ciphertext bytes were identical after adoption. |
+| Billing and crash checks | The monthly trigger settled the original UTC claim month across a rollover, ignored duplicate events and atomically rejected an over-cap reserve with `W1901`. Existing concurrency, dispatcher, approval, model claim and Task Worker kill tests passed. |
+| Full local Compose, `bash tests/smoke/smoke-http.sh`, model and MCP permission SQL | Four task-only refund routes, two agent-review outcomes, and both permission checks passed. The API and three execution probes returned HTTP 200. |
+| Compose with Identity and ERP, `python3 tests/smoke/test_openiddict.py`, `python3 tests/smoke/test_erp_mcp.py` | Both passed on the migrated platform database. Identity used its own freshly provisioned database. Protected MCP proved exact receipt persistence, one downstream receive after duplicate admission, and revocation. |
+| Kubernetes migration Job | YAML parsed. A Kubernetes rollout was not exercised. |
+
+The first demo readiness probe hit a connection reset during startup and
+passed on retry. The initial Identity smoke used mismatched remapped issuer
+ports. Identity correctly rejected issuer changes on that initialized test
+store. Correcting the overlay and using a separate disposable Identity
+volume resolved the issue while retaining the platform and Temporal volumes.
+
+Model calls used the mock provider. The HTTP and MCP connectors were synthetic.
+No production load or live vendor provider checks were run.

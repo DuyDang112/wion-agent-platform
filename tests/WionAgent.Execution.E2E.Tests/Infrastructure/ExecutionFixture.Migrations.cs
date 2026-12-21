@@ -11,6 +11,16 @@ public sealed partial class ExecutionFixture
         var database = new NpgsqlConnectionStringBuilder(connection).Database
             ?? throw new InvalidOperationException("Select the isolated test database explicitly.");
         var initialize = Environment.GetEnvironmentVariable("WION_TEST_INITIALIZE") == "true";
+        var result = initialize
+            ? await RunMigrationAsync(connection, ct, "migrate", "--database", database)
+            : await RunMigrationAsync(connection, ct, "verify", "--database", database, "--expected", "managed");
+        if (result.ExitCode != 0)
+            throw new InvalidOperationException($"Platform test migration failed: {result.Error}");
+    }
+
+    internal async Task<(int ExitCode, string Error)> RunMigrationAsync(
+        string connection, CancellationToken ct, params string[] arguments)
+    {
         var dll = Path.Combine(_root, "src/Persistence/Database.Migrations/bin", _configuration, "net10.0",
             "WionAgent.Database.Migrations.dll");
         var start = new ProcessStartInfo("dotnet")
@@ -19,13 +29,9 @@ public sealed partial class ExecutionFixture
             RedirectStandardOutput = true,
             RedirectStandardError = true
         };
-        foreach (var argument in new[] { dll, initialize ? "migrate" : "verify", "--database", database })
+        start.ArgumentList.Add(dll);
+        foreach (var argument in arguments)
             start.ArgumentList.Add(argument);
-        if (!initialize)
-        {
-            start.ArgumentList.Add("--expected");
-            start.ArgumentList.Add("managed");
-        }
         start.Environment["WION_MIGRATION_CONNECTION"] = connection;
         using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start the platform migrator.");
         var output = process.StandardOutput.ReadToEndAsync(ct);
@@ -40,8 +46,8 @@ public sealed partial class ExecutionFixture
             throw;
         }
         await output;
-        if (process.ExitCode != 0)
-            throw new InvalidOperationException($"Platform test migration failed: {await error}");
-        await error;
+        return (process.ExitCode, await error);
     }
+
+    internal string RepositoryRoot => _root;
 }
