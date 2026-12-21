@@ -11,9 +11,18 @@ public static class YamlDefinitionReader
 {
     public static WorkflowDefinition ReadWorkflow(string yaml) => Read<WorkflowDefinition>(yaml);
     public static CapabilityDefinition ReadCapability(string yaml) => Read<CapabilityDefinition>(yaml);
-    public static TaskDefinition ReadTask(string yaml) => Read<TaskDefinition>(yaml, taskDocument: true);
-    public static HttpConnectionDefinition ReadHttpConnection(string yaml) =>
-        Read<HttpConnectionDefinition>(yaml, taskDocument: true);
+    public static TaskDefinition ReadTask(string yaml)
+    {
+        var task = Read<TaskDefinition>(yaml, taskDocument: true);
+        return task.ApiVersion == TaskDefinition.Version1 ? task : throw new InvalidDataException("Unsupported task API version.");
+    }
+
+    public static HttpConnectionDefinition ReadHttpConnection(string yaml)
+    {
+        var connection = Read<HttpConnectionDefinition>(yaml, taskDocument: true);
+        return connection.ApiVersion == HttpConnectionDefinition.Version1 ? connection
+            : throw new InvalidDataException("Unsupported connection API version.");
+    }
 
     private static T Read<T>(string yaml, bool taskDocument = false)
     {

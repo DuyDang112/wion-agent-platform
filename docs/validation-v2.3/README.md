@@ -174,3 +174,25 @@ golden test, all 85 workflow tests and 17 runtime unit tests passed. The seven
 affected E2E cases passed, including same-byte rule output across fresh runs,
 duplicate admission, zero model calls or spent/reserved usage, and execution
 with the legacy order module disabled.
+
+## Phase 7 — declarative examples
+
+The HTTP YAML demo imports and publishes the scoped connection and operation,
+rotates its disposable credential through the vault, pins and grants the tasks,
+and publishes its workflow through the Control Plane. All four routes passed on
+the built local Compose images: approved, rejected, ineligible, and expired.
+Each run had one confirmed HTTP receipt and zero model calls or ledger entries.
+The Task Worker ran with the legacy order module disabled.
+
+The protected ERP smoke passed through both the original MCP node and a
+declarative task alias. Each path had one authorized downstream receive across
+duplicate admission. The alias smoke also verified that a revoked task grant
+denied fresh admission. The OpenIddict protocol smoke passed against the same
+isolated Compose stack. Its discovery check now tolerates a cold-start
+connection reset while waiting for readiness.
+
+The compiler continues to reject new agent exposure. Existing read-only
+functions still use the metered, in-process invocation path.
+
+The full Release suite passed on a fresh PostgreSQL database and Temporal
+namespace: 96 E2E tests, zero failures or skips.

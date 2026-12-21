@@ -1,0 +1,38 @@
+apiVersion: wionagent.io/v1
+name: declarative-refund-check
+version: 1
+entrypoint: lookup
+inputSchema: '{"type":"object","required":["orderId"],"properties":{"orderId":{"type":"string"}},"additionalProperties":false}'
+maxModelCalls: 0
+maxCostUsd: 0
+nodes:
+  - id: lookup
+    type: task
+    uses: orders.lookup@2
+    inputFrom: input
+    timeoutSeconds: 20
+    next: eligibility
+  - id: eligibility
+    type: task
+    uses: orders.refund-eligibility@1
+    inputFrom: lookup
+    next: route
+  - id: route
+    type: switch
+    inputFrom: eligibility
+    field: decision
+    cases:
+      - {value: eligible, target: review}
+    default: ineligible
+  - id: review
+    type: approval
+    inputFrom: eligibility
+    approvalTimeoutSeconds: 120
+    cases:
+      - {value: approve, target: approved}
+      - {value: reject, target: rejected}
+    default: expired
+  - {id: approved, type: end, inputFrom: eligibility, outcome: approved}
+  - {id: rejected, type: end, inputFrom: eligibility, outcome: rejected}
+  - {id: ineligible, type: end, inputFrom: eligibility, outcome: ineligible}
+  - {id: expired, type: end, inputFrom: eligibility, outcome: expired}

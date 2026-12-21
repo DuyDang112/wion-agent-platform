@@ -1,0 +1,11 @@
+apiVersion: wionagent.io/task/v1
+name: orders.lookup
+version: 2
+kind: http
+inputSchema: '{"type":"object","required":["orderId"],"properties":{"orderId":{"type":"string"}},"additionalProperties":false}'
+outputSchema: '{"type":"object","required":["orderId","status","amount","daysSinceDelivery"],"properties":{"orderId":{"type":"string"},"status":{"type":"string"},"amount":{"type":"integer"},"daysSinceDelivery":{"type":"integer"}},"additionalProperties":false}'
+spec:
+  connectionRef: erp-orders@1
+  operationRef: orders.read@1
+  pathParameters:
+    orderId: orderId

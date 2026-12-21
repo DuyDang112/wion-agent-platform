@@ -1,0 +1,18 @@
+apiVersion: wionagent.io/connection/v1
+name: erp-orders
+version: 1
+kind: http
+origin: http://connector-demo:8080
+authentication:
+  type: bearer
+  credentialRef: demo-orders
+operations:
+  - name: orders.read
+    version: 1
+    method: GET
+    pathTemplate: /task/orders/{orderId}
+    requiredPathParameters: [orderId]
+    readOnly: true
+    timeoutSeconds: 10
+    inputSchema: '{"type":"object","required":["orderId"],"properties":{"orderId":{"type":"string"}},"additionalProperties":false}'
+    outputSchema: '{"type":"object","required":["orderId","status","amount","daysSinceDelivery"],"properties":{"orderId":{"type":"string"},"status":{"type":"string"},"amount":{"type":"integer"},"daysSinceDelivery":{"type":"integer"}},"additionalProperties":false}'

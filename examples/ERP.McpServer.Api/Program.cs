@@ -46,6 +46,9 @@ var app = builder.Build();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapMcp("/mcp").RequireAuthorization("erp-read");
+if (development)
+    app.MapGet("/demo/lookup-count", () => Results.Ok(new { received = ErpTools.LookupCount }))
+        .RequireAuthorization("erp-read");
 app.MapGet("/healthz", () => Results.Ok());
 app.Run();
 

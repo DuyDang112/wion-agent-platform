@@ -50,7 +50,7 @@ def initialize(client, access, expected):
                                     "clientInfo": {"name": "erp-demo-test", "version": "1"}}}, "POST", "ERP initialize")
 
 
-def main():
+def main(task_alias=False):
     client = browser()
     for health in [ISSUER + "/healthz", CONTROL + "/readyz", ERP + "/healthz"]:
         deadline = time.monotonic() + 45
@@ -110,28 +110,42 @@ def main():
             "expectedConnectionRevision": discovery["connectionRevision"], "confirmReadOnly": False}
     cp(mcp + f"/connections/{connection}/sync-tool", 422, sync, "POST")
     cp(mcp + f"/connections/{connection}/sync-tool", 204, dict(sync, confirmReadOnly=True), "POST")
-    assert next(item for item in cp(mcp + "/tools") if item["id"] == tool)["reference"] == "erp-lookup@1"
+    registered = next(item for item in cp(mcp + "/tools") if item["id"] == tool)
+    assert registered["reference"] == "erp-lookup@1"
     workflow = {"workflow": {"name": "erp-protected-flow", "version": 1, "entrypoint": "lookup",
-                            "inputSchema": schema["inputSchema"], "maxModelCalls": 1, "maxCostUsd": .05,
-                            "nodes": [{"id": "lookup", "type": "tool", "uses": "erp-lookup@1", "next": "done"},
+                            "inputSchema": schema["inputSchema"], "maxModelCalls": 0, "maxCostUsd": 0,
+                            "nodes": [{"id": "lookup", "type": "task" if task_alias else "tool", "uses": "erp-lookup@1", "next": "done"},
                                       {"id": "done", "type": "end", "inputFrom": "lookup", "outcome": "completed"}]},
                 "provider": "mock"}
     cp(route + "/workflows/publish", 422, workflow, "POST")
     cp(mcp + f"/tools/{tool}/permission", 204, {"enabled": True, "expectedRevision": 0}, "PUT")
     publication = cp(route + "/workflows/publish", body=workflow, method="POST")
-    admission = {"runId": run, "deploymentId": publication["deploymentId"], "budgetUsd": .05,
+    count_url = ERP + "/demo/lookup-count"
+    before = json_request(client, count_url, 200, machine["access_token"])["received"]
+    admission = {"runId": run, "deploymentId": publication["deploymentId"], "budgetUsd": 0,
                  "input": {"orderId": "ORD-1001"}}
     cp(route + "/runs", 202, admission, "POST")
     cp(route + "/runs", 202, admission, "POST")
     deadline = time.monotonic() + 90
     while time.monotonic() < deadline:
-        status = cp(route + f"/runs/{run}")["status"]
+        snapshot = cp(route + f"/runs/{run}")
+        status = snapshot["status"]
         if status not in ("accepted", "running", "cancel_requested"):
             break
         time.sleep(.4)
     assert status == "completed", f"ERP workflow terminal status: {status}"
+    assert snapshot["modelCalls"] == snapshot["spent"] == snapshot["reserved"] == 0
     result = cp(route + f"/runs/{run}/output")
     assert result == {"orderId": "ORD-1001", "status": "confirmed", "organization": org, "project": project}
+    receipt, = cp(route + f"/runs/{run}/tools")
+    assert receipt["state"] == "confirmed" and receipt["capabilityVersion"] == registered["capabilityVersionId"]
+    after = json_request(client, count_url, 200, machine["access_token"])["received"]
+    assert after - before == 1
+    ok("ERP received one authorized order lookup after duplicate admission")
+    if task_alias:
+        cp(mcp + f"/tools/{tool}/permission", 204, {"enabled": False, "expectedRevision": 1}, "PUT")
+        cp(route + "/runs", 403, dict(admission, runId=str(uuid.uuid4())), "POST")
+        ok("MCP task alias preserved its capability receipt and live revocation blocked fresh admission")
     ok("Discovery, immutable registry version, grant, duplicate admission and persisted Temporal ERP result")
 
     credential_url = ISSUER + f"/v1/identity/clients/{client_id}/credential"
@@ -194,4 +208,4 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--token-validation"]:
         token_validation()
     else:
-        main()
+        main(task_alias=sys.argv[1:] == ["--task-alias"])

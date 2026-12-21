@@ -9,6 +9,7 @@ import http.cookiejar
 import json
 import os
 import secrets
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -100,7 +101,17 @@ def main():
     configured = json.loads(os.environ.get("WION_IDENTITY_MCP_CLIENTS_JSON", "[]"))
     machine_scope = configured[0]["scope"] if configured else "mcp_erp_read"
     client = browser()
-    status, _, body = request(client, "/.well-known/openid-configuration")
+    deadline = time.monotonic() + 45
+    while True:
+        try:
+            status, _, body = request(client, "/.well-known/openid-configuration")
+            if status not in (502, 503, 504):
+                break
+        except (OSError, urllib.error.URLError):
+            pass
+        if time.monotonic() >= deadline:
+            raise RuntimeError("Identity discovery did not become ready.")
+        time.sleep(0.5)
     assert status == 200
     discovery = json.loads(body)
     assert discovery["issuer"].rstrip("/") == ISSUER

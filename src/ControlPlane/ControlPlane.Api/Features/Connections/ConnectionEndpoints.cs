@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using WionAgent.ControlPlane.Api.Security;
 using WionAgent.Workflow.Definitions;
+using WionAgent.Workflow.Serialization;
+using System.Text;
 
 namespace WionAgent.ControlPlane.Api;
 
@@ -16,6 +18,13 @@ internal static class ConnectionEndpoints
             .RequireAuthorization(Access.Read);
         routes.MapPost("", (HttpConnectionDefinition definition, ConnectionCommands service, HttpContext http, CancellationToken ct) =>
             service.PublishConnectionAsync(definition, Access.Actor(http.User), ct)).RequireAuthorization("project-admin");
+        routes.MapPost("/import-yaml", (HttpConnectionYamlImport request) =>
+        {
+            if (request.ConnectionYaml is not { Length: > 0 and <= 16_384 }) return ApiResults.Invalid();
+            try { return Results.Ok(YamlDefinitionReader.ReadHttpConnection(request.ConnectionYaml)); }
+            catch (Exception error) when (error is YamlDotNet.Core.YamlException or InvalidDataException or EncoderFallbackException)
+            { return ApiResults.Error("yaml_rejected", 422); }
+        }).RequireAuthorization("project-admin");
         routes.MapPost("/{id:guid}/operations/publish", (Guid id, PublishHttpOperation request, ConnectionCommands service,
             HttpContext http, CancellationToken ct) => service.PublishOperationAsync(id, request, Access.Actor(http.User), ct))
             .RequireAuthorization("project-admin");

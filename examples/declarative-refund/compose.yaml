@@ -1,0 +1,16 @@
+# Local synthetic demo only. Combine with the root Compose file.
+services:
+  task-worker:
+    environment:
+      WION_ENABLE_DECLARATIVE_TASKS: "true"
+      WION_ENABLE_LEGACY_ORDER_MODULE: "false"
+      WION_TASK_HTTP_ORIGINS: http://connector-demo:8080
+      WION_TASK_ALLOW_LOCAL_HTTP: "true"
+  control-plane-api:
+    environment:
+      WION_ENABLE_DECLARATIVE_TASKS: "true"
+      WION_TASK_HTTP_ORIGINS: http://connector-demo:8080
+      WION_TASK_ALLOW_LOCAL_HTTP: "true"
+  connector-demo:
+    environment:
+      WION_DEMO_TASK_TOKEN: "${WION_DEMO_TASK_TOKEN:?Set a disposable connector token of at least 24 characters}"

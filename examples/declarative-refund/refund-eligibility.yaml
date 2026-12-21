@@ -1,0 +1,20 @@
+apiVersion: wionagent.io/task/v1
+name: orders.refund-eligibility
+version: 1
+kind: rule
+inputSchema: '{"type":"object","required":["orderId","status","amount","daysSinceDelivery"],"properties":{"orderId":{"type":"string"},"status":{"type":"string"},"amount":{"type":"integer"},"daysSinceDelivery":{"type":"integer"}},"additionalProperties":false}'
+outputSchema: '{"type":"object","required":["orderId","decision"],"properties":{"orderId":{"type":"string"},"decision":{"type":"string","enum":["eligible","ineligible"]}},"additionalProperties":false}'
+spec:
+  expression:
+    all:
+      - {field: status, operator: equals, value: delivered}
+      - {field: amount, operator: lessThanOrEqual, value: 5000000}
+      - {field: amount, operator: greaterThanOrEqual, value: 0}
+      - {field: daysSinceDelivery, operator: lessThanOrEqual, value: 30}
+      - {field: daysSinceDelivery, operator: greaterThanOrEqual, value: 0}
+  copyFields:
+    orderId: orderId
+  onTrue:
+    decision: eligible
+  onFalse:
+    decision: ineligible
