@@ -151,3 +151,37 @@ EF's idempotent SQL wrapper indented the statements inside dollar-quoted
 function bodies in the first comparison. The regular SQL artifact preserved
 the exact stored definitions. The deployment runner uses regular provider SQL
 with its own verified history and transaction.
+
+## P3 migration and adoption
+
+The deployment executable applied the baseline to an empty role-provisioned
+database, verified the managed contract, and returned successfully on repeat
+migration. A separate fresh install passed with a database owner that had
+BYPASSRLS and lacked superuser, CREATEDB and CREATEROLE. Both application roles
+could read the history and received permission errors on history deletes and
+permanent execution-schema DDL.
+
+The first adoption attempt rejected the E2E database's additional synthetic
+connector schema. A second disposable copy excluded only that connector
+fixture. Regular migration rejected the known legacy state and directed the
+operator to explicit adoption. Legacy verification, explicit adoption,
+repeated adoption and managed verification then passed. Before and after
+outputs from the 50-table digest query were byte-for-byte identical. The
+aggregate SHA-256 remained
+`f69cf00c5a275368aa706be26162a84fd34c4c16d1643e5ffd0c0074d0c906f5`.
+
+Isolated cases rejected a wrong target, partial schema, missing forced RLS,
+missing policy, widened grant, disabled budget trigger, altered built-in
+hash, unknown migration history and a competing advisory lock. The rejected
+legacy cases had no history table. After the blocking transaction ended,
+read-only verification passed. A temporary copy of the source applied a
+probe forward migration to both fresh and adopted clones. Their resulting
+catalog fingerprints matched. An injected exception after probe DDL left
+the original history and schema intact. The test-only migration remains
+outside the platform chain.
+
+[The structural catalog query](../../src/Persistence/Database.Migrations/Sql/SchemaContract.sql)
+is reproducible with `psql -X -qAt -v ON_ERROR_STOP=1`, using
+`PGOPTIONS='-c search_path=pg_catalog'` and connecting as the platform owner.
+The accepted fingerprints are stored as embedded release inputs. They include
+the PostgreSQL locale, role privileges and application-object owners.

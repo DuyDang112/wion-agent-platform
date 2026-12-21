@@ -7,10 +7,6 @@ public sealed class PlatformDesignTimeDbContextFactory : IDesignTimeDbContextFac
 {
     public PlatformDbContext CreateDbContext(string[] args) => new(
         new DbContextOptionsBuilder<PlatformDbContext>()
-            .UseNpgsql("Host=localhost;Database=wion_platform_design_time", provider =>
-            {
-                provider.MigrationsAssembly(typeof(PlatformDbContext).Assembly.GetName().Name);
-                provider.MigrationsHistoryTable("__EFMigrationsHistory", "public");
-            })
+            .UseNpgsql("Host=localhost;Database=wion_platform_design_time", PlatformDbContext.ConfigureProvider)
             .Options);
 }
