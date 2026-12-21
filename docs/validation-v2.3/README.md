@@ -254,3 +254,34 @@ export remained blocked by automatic approval review. The replay checks ran
 against the isolated Temporal histories in memory and the repository retains
 the approved metadata and canonical fixtures. This remains a development
 candidate. No validated release ZIP was published.
+## Worker and task preflight on the migrated platform
+
+Persistence cutover commit `1bfbe71` established the platform EF migration
+chain. The [persistence validation report](../validation-persistence/README.md)
+records the byte-identical schema comparison and populated adoption checks.
+The existing HTTP connection, operation, task version and grant tables are
+part of that baseline. Future changes to that storage use a forward migration
+in the platform chain.
+
+The current source has two execution worker applications and the independent
+dispatcher. Runtime.Tasks depends on Runtime.Abstractions and
+Workflow.Definitions. The compiler emits `dag-v4`. The Task Worker binds
+`wionagent.execute-task.v1` with the task credential and separate control and
+execution capacity. The focused Release preflight on a fresh EF-managed
+database and Temporal namespace passed seven cases covering worker
+failure and saturation, task registry and revocation, protected MCP,
+deterministic rules, and one durable downstream mutation effect. Two cases
+failed when a targeted run reused a database with earlier shared templates.
+All seven passed with fresh templates and a separate Temporal namespace.
+
+The historical plan and manifest blobs from Git revision
+`a8574b8` match the three recorded compatibility hashes. The current catalog
+checks the active compiler version and rejects earlier compiled plans. Prior
+in-memory replay evidence applies to the earlier worker revisions recorded
+above. The companion draft's retained-queue requirement and the current
+offline cutover require a compatibility decision before further worker
+routing changes.
+
+The optional ERP token validation smoke also passed on the migrated stack.
+A token signed by the shared synthetic key was rejected for its alternate
+issuer. A previously accepted token was rejected after actual expiry.
