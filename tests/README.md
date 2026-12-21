@@ -24,7 +24,16 @@ tests/
 
 Use Arrange/Act/Assert; assertions should describe a business invariant. Add graph rules to Workflow.UnitTests, pure runtime policy/crypto/limiter tests to Runtime.UnitTests, DB/Temporal/worker failure scenarios to E2E and reusable setup to Infrastructure. Avoid sleep-based success assertions; wait until the durable point of interest before inducing a failure. Do not add new external provider dependencies to tests; use the deterministic mock. Use fresh IDs every case, and keep destructive scenarios serialized. Fixture's E2E opt-in and isolated database are required.
 
-Commands and test evidence: [Testing](../docs/WIONAGENT.md#11-testing-and-validation). Unselected E2E tests are skipped, not passed.
+Use a Release solution build and `CONFIGURATION=Release bash tests/run-e2e.sh`.
+The runner provisions local roles, and the fixture starts the deployment
+migrator for the dedicated test database. Set `WION_TEST_INITIALIZE=false`
+to verify an existing managed fixture. The synthetic connector uses a
+separate temporary database for observable external effects. For manual
+infrastructure, set `WION_TEST_E2E=true`, `WION_TEST_ADMIN_CONNECTION`,
+`WION_TEST_CONNECTION`, `WION_TEST_TEMPORAL_ADDRESS` and optionally
+`WION_TEST_TEMPORAL_NAMESPACE` after provisioning the disposable roles.
+
+See the [migration and regression evidence](../docs/validation-persistence/README.md).
 
 The retained scenarios also exercise registered HTTP/MCP connectors, mutation approval and at-most-one local send permit, native Temporal messaging, and competing independent dispatch workers. The remote demo is synthetic; a lost external response is not proof that the operation failed.
 
@@ -40,7 +49,7 @@ in a fresh disposable database, starts one API and three shared worker processes
 then provisions new projects through HTTP. Use a fresh test database for this
 suite (template credentials are random per fixture and bounded). The dedicated local profile runs the same worker binaries with selected pools for independent crash tests.
 
-See docs/WIONAGENT.md for v2.0 model-entitlement tests and v1.9-to-v2.0 upgrade smoke.
+See [the platform migration runbook](../deploy/postgres/README.md) for the legacy and managed installation paths.
 
 ## v2.1 candidate checks (not run in export environment)
 
@@ -48,7 +57,5 @@ See docs/WIONAGENT.md for v2.0 model-entitlement tests and v1.9-to-v2.0 upgrade 
 - Run OpenIddict protocol integration via `python3 tests/smoke/test_openiddict.py`
   with the identity compose stack and optional real Control Plane URL; see
   [v2.1 guide](../docs/V2.1.md#6-identity-startup-and-oauth2-tests).
-- Historical v1.9 migration smoke script now applies both 004 and 005 to
-  test a populated migration chain: `tests/smoke/upgrade-v19-to-v21.sh`.
 - Do not count historical v2.0 results as current. All new code and tests
   require build + actual infrastructure verification.

@@ -243,3 +243,30 @@ volume resolved the issue while retaining the platform and Temporal volumes.
 
 Model calls used the mock provider. The HTTP and MCP connectors were synthetic.
 No production load or live vendor provider checks were run.
+
+## P7 archive and final verification
+
+`sha256sum -c SHA256SUMS` passed from the archive directory for all eight scripts. Compose and the normal fixture have no
+legacy schema initialization path. The legacy archive remains in use for
+historical procedures and isolated equivalence and adoption tests.
+
+The final locked restore, Release build and EF pending-model check passed.
+A clean copy of the staged source also passed locked restore and Release
+build with zero warnings and errors. Runtime and demo verification used the
+current working source with the existing unified-task cutover changes
+described in P0.
+
+The complete Release E2E suite passed again on a newly created Compose
+PostgreSQL and Temporal project, with local role provisioning and the real
+fixture migrator. All 100 tests passed in 5.29 minutes, with zero failures or
+skips. The final platform schema dump remained identical to the legacy
+reference. Direct checks in the built Compose stack confirmed that OpenIddict
+tables existed only in the Identity database and the execution schema
+existed only in the platform database.
+
+The final generated migration SQL retained SHA-256
+`a43a069c16484b3070a49e82d6487e5966a3374d1e161b2c4de6f96f36a6c894`.
+The tested local migration image ID was
+`sha256:9db37c79c38fcc238a7f51a4a0510aae4c778a9a4c34acdc342f50a6fc8478bb`.
+The [runbook](../../deploy/postgres/README.md) records supported database
+states, the explicit adoption path, review commands and recovery ordering.

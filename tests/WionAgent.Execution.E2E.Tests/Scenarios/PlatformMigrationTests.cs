@@ -21,7 +21,7 @@ public sealed class PlatformMigrationTests(ExecutionFixture fixture)
         await using var database = await TestDatabase.CreateAsync(ct);
         var historyExists = """SELECT to_regclass('public."__EFMigrationsHistory"') IS NOT NULL""";
 
-        var legacy = Path.Combine(fixture.RepositoryRoot, "deploy/postgres");
+        var legacy = Path.Combine(fixture.RepositoryRoot, "deploy/postgres/legacy");
         var scripts = Directory.GetFiles(legacy, "00?-*.sql").Order(StringComparer.Ordinal).ToArray();
         Assert.Equal(8, scripts.Length);
         foreach (var script in scripts)

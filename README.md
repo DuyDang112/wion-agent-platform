@@ -19,6 +19,12 @@ Durable Dispatch Worker. Existing Temporal queue and workflow identities are pre
 
 ## Start locally after restore/build validation
 
+Compose runs the platform migration job before bootstrap and host startup.
+For an existing database, follow the
+[PostgreSQL adoption runbook](deploy/postgres/README.md#adopting-a-retained-database).
+The [validation report](docs/validation-persistence/README.md) records the
+baseline, migrated-schema checks and deployment results.
+
 Use .NET SDK 10.0 and Docker Compose v2. Existing local mock demo is preserved.
 
 ```bash

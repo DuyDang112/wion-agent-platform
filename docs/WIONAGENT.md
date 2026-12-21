@@ -1105,33 +1105,20 @@ The direct publication endpoint supports compatibility/demo; a real UI should us
 
 ## 10. PostgreSQL deployment and upgrade
 
-### Script inventory
+### Platform migration authority
 
-The fresh-install directory has four logically grouped, ordered SQL files
-instead of eleven historical fragments. Original DDL statements remain in
-dependency order (including compatibility ALTERs), with clearly labeled
-sections. No destructive flattening or rewriting of prior deployment bytes.
-Run via migration owner with ON_ERROR_STOP, not runtime/control credentials.
+Use the [platform database runbook](../deploy/postgres/README.md) for a fresh
+install, compatibility checks and explicit adoption of a known legacy store.
+Compose runs the deployment-only migrator before bootstrap. The shared
+PostgreSQL model owns relational mappings and uses the original scoped SQL
+for transaction-sensitive execution and governance. The platform migration
+history stays separate from Identity.
 
-| File | Purpose |
-|---|---|
-| 001-execution-foundation.sql | Core run/receipt schema, budget, published versions, encrypted artifacts, leases, durable outbox, scoped roles/RLS |
-| 002-workflow-runtime.sql | Dynamic steps, fork/join and approvals, HTTP/MCP/tool receipts, context and conversation memory, reconciliation |
-| 003-control-governance.sql | Drafts/audit, organizations/projects, membership/settings, worker templates, roles, service accounts, credentials, monthly budgets/topology |
-| 004-model-catalog.sql | Transactional global catalog/backfill, organization/project entitlements, exact FK/pin invariants, grants, platform audit |
-| 005-provider-connections.sql | Organization credentials, project adapter flags and MCP registry/OAuth state (v2.1) |
+### Historical v1.9 to v2.0 upgrade
 
-Eligibility leverages primary-key indexes on catalog version, org+model,
-org+project+model, and compound version/price FK and unique index. Eligibility is one indexed
-three-table existence query; no N+1 reads on the eligibility path, no cached revocation. Existing
-partial indices for pending receipts/outbox and active runs stay intact.
-Every script is intended to be applied once, not idempotent rerun; PostgreSQL
-init directory only executes for a new empty volume. Fresh init must not be
-used against existing production data. Separate trusted owner from
-non-owner runtime and control DSNs. Change all local passwords for real
-deployments and keep the API and worker network private.
+These steps describe the historical intermediate release. Follow the
+[platform runbook](../deploy/postgres/README.md) for the current adoption gate.
 
-### Existing v1.9 database — offline upgrade
 
 1. Confirm source version and schema (all old 001–011 applied). Backup the
    database and Temporal history/state; retain encryption keys and secrets.
@@ -1140,7 +1127,7 @@ deployments and keep the API and worker network private.
    receipts/holds; do not manually release spent/reserved amounts.
 2. Test the migration on a restored isolated copy. Run **only**:
    ```bash
-   psql -v ON_ERROR_STOP=1 "$MIGRATION_DSN" -f deploy/postgres/004-model-catalog.sql
+   psql -v ON_ERROR_STOP=1 "$MIGRATION_DSN" -f deploy/postgres/legacy/004-model-catalog.sql
    ```
    Here MIGRATION_DSN is a libpq connection URI or connection string for the
    migration owner, not the Npgsql application DSN. Owner must be able to read
@@ -1189,9 +1176,8 @@ SELECT kind, month, sum(reserved_usd), sum(spent_usd)
 FROM execution.monthly_budgets GROUP BY kind, month ORDER BY kind, month;
 ```
 
-The upgrade smoke in tests/smoke/upgrade-v19-to-v20.sh creates disposable
-real v1.9 data and upgrades it using the same script, checks old pins,
-receipt replay, monthly hold/settlement and all three demos.
+The former v1.9 upgrade verification remains documented in the
+[historical v2.0 evidence](validation-v2.0/README.md).
 
 ## 11. Testing and validation
 ### Active test projects
@@ -1242,7 +1228,11 @@ WION_TEST_INITIALIZE=false bash tests/run-e2e.sh --filter FullyQualifiedName~Wor
 docker compose -f compose.test.yaml down -v
 ```
 
-The initial setup refuses an existing execution schema; opt in with WION_TEST_INITIALIZE=false only after correct migration. Test-only defaults are local credentials. E2E is skipped by plain dotnet test without explicit WION_TEST_E2E=true. For infrastructure started manually, configure WION_TEST_ADMIN_CONNECTION, WION_TEST_CONNECTION (non-owner runtime role), WION_TEST_TEMPORAL_ADDRESS and optional WION_TEST_TEMPORAL_NAMESPACE; then use WION_TEST_E2E=true and WION_TEST_INITIALIZE=true only on empty disposable DB. See [tests/README.md](../tests/README.md).
+The E2E runner provisions local roles and invokes the same migrator as
+deployment. Set `WION_TEST_INITIALIZE=false` to verify the managed history
+without applying migrations. Manual infrastructure requires the isolated
+database and Temporal settings documented in [tests/README.md](../tests/README.md).
+E2E requires `WION_TEST_E2E=true`.
 
 HTTP-only smoke in tests/smoke exercises the running demo Compose API. Worker-disruptive tests are xUnit real process tests.
 
@@ -1257,21 +1247,18 @@ HTTP-only smoke in tests/smoke exercises the running demo Compose API. Worker-di
 | MonthlyBudgetTests | Concurrent sibling claims, no overspend, project/org UTC cost summaries |
 | WorkerTopologyTests | Disjoint shard assignments and mismatch fail-closed |
 | MultiTenantControlPlaneTests | Identical IDs across orgs, membership revoke, last admin, quota CAS, live provider flag and mutation policy |
-| Upgrade smoke | Actual v1.9 DB with custom price pin and disabled grant revision, settled and pending receipts / monthly balances; verify DB grants/RLS, migrate, reconcile exactly once, run all three HTTP demos, check Swagger and probes |
+| PlatformMigrationTests | Legacy adoption, schema drift, migration lock, encrypted data, read-only runtime history and UTC ledger rollover |
+| ScopedPersistenceTests | Scope reset on a size-one pool and EF participating in the same raw SQL transaction |
 
 ```bash
 bash tests/run-e2e.sh --filter FullyQualifiedName~Scenarios.Governance
-WION_TEST_DISPOSABLE_UPGRADE=true WION_TEST_V19_ROOT=/path/to/built/v1.9 \
-  bash tests/smoke/upgrade-v19-to-v20.sh
+bash tests/run-e2e.sh --filter FullyQualifiedName~PlatformMigrationTests
 ```
 
-The upgrade uses fresh temporary native PostgreSQL/Temporal directories,
-free-port preflight, explicit local credentials, and built Debug solutions.
-Never point it at a real database. Configure PG_BIN, PG_SHARE, TEMPORAL_BIN
-if native binaries are not in the standard paths. For CI, run restore/build,
-both unit projects, full real-infrastructure E2E and upgrade smoke before
-publishing. Plain dotnet test skips E2E unless explicitly enabled.
-Historical v2.0 evidence: [validation-v2.0/README.md](validation-v2.0/README.md). Current preview validation limits: [validation/README.md](validation/README.md).
+The active migration and deployment evidence is in
+[validation-persistence](validation-persistence/README.md).
+Historical v2.0 results remain in [validation-v2.0](validation-v2.0/README.md).
+
 
 ## 12. Operations and production readiness
 

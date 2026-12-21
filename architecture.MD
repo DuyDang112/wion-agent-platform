@@ -70,3 +70,17 @@ An HTTP tool receipt records the input digest, invocation ID, capability,
 dispatch attempt and request fingerprint. Existing receipts retain their
 original representation. The [v2.3 guide](docs/V2.3.md) describes authoring,
 configuration, the engine decision and rollout.
+
+## PostgreSQL ownership
+
+Control and Execution share the platform database. The shared PostgreSQL
+assembly defines the canonical relational model and scopes connections from
+verified host identities. Control retains bounded keyless query projections.
+The execution stores and governance commands retain their transactional SQL
+and locks for claims, ledger, publication and outbox handling.
+
+The deployment-only [migration project](src/Persistence/Database.Migrations)
+owns platform DDL, security objects and history. Both planes check the
+supported history through their existing roles. Execution admission and
+workers use PostgreSQL and Temporal without a running Control Plane API.
+Identity maintains its own PostgreSQL database and EF history.
