@@ -1,5 +1,7 @@
 using Temporalio.Api.Enums.V1;
+using Temporalio.Worker;
 using WionAgent.Execution.E2E.Tests.Infrastructure;
+using WionAgent.Runtime.Temporal;
 using Xunit;
 
 namespace WionAgent.Execution.E2E.Tests.Scenarios;
@@ -14,12 +16,25 @@ public sealed class TemporalNotificationTests(ExecutionFixture fixture)
     {
         var start = await fixture.AdmitAsync(fixture.Approval);
         var gate = await fixture.PendingApprovalAsync(start.RunId);
-        await fixture.EventuallyAsync(async () => (await fixture.EngineEventsAsync(start.RunId)).Contains(EventType.TimerStarted) ? "timer" : null);
+        var pending = await fixture.EventuallyAsync(async () =>
+        {
+            var history = await fixture.EngineHistoryAsync(start.RunId);
+            return history.Events.Any(e => e.EventType == EventType.TimerStarted) ? history : null;
+        });
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var replayer = new WorkflowReplayer(new WorkflowReplayerOptions().AddWorkflow<DynamicWorkflow>());
+        await replayer.ReplayWorkflowAsync(pending, cancellationToken: timeout.Token);
         var command = Guid.NewGuid();
         Assert.True((await fixture.Tenant.Approvals.DecideAsync(start.RunId, gate.NodeId, command, "approve", default, update)).IsSuccess);
         Assert.Equal("approved", (await fixture.TerminalAsync(start.RunId)).Result!.Outcome);
-        var events = await fixture.EngineEventsAsync(start.RunId);
-        Assert.Contains(update ? EventType.WorkflowExecutionUpdateAccepted : EventType.WorkflowExecutionSignaled, events);
+        var completed = await fixture.EventuallyAsync(async () =>
+        {
+            var history = await fixture.EngineHistoryAsync(start.RunId);
+            return history.Events.Any(e => e.EventType == EventType.WorkflowExecutionCompleted) ? history : null;
+        });
+        Assert.Contains(completed.Events, e => e.EventType ==
+            (update ? EventType.WorkflowExecutionUpdateAccepted : EventType.WorkflowExecutionSignaled));
+        await replayer.ReplayWorkflowAsync(completed, cancellationToken: timeout.Token);
     }
 
     [E2EFact]

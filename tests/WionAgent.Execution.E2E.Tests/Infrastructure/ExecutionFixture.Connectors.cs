@@ -5,6 +5,7 @@ using System.Text.Json;
 using Npgsql;
 using Temporalio.Client;
 using Temporalio.Api.Enums.V1;
+using Temporalio.Common;
 using WionAgent.Runtime.Abstractions.Execution;
 using WionAgent.Runtime.Abstractions.Dynamic;
 
@@ -57,13 +58,15 @@ public sealed partial class ExecutionFixture
         return (string?)await cmd.ExecuteScalarAsync();
     }
 
-    internal async Task<EventType[]> EngineEventsAsync(Guid run)
+    internal async Task<WorkflowHistory> EngineHistoryAsync(Guid run)
     {
         var client = await TemporalClient.ConnectAsync(new(Required("WION_TEST_TEMPORAL_ADDRESS"))
         { Namespace = Environment.GetEnvironmentVariable("WION_TEST_TEMPORAL_NAMESPACE") ?? "default" });
-        var history = await client.GetWorkflowHandle(DefaultExecutionProfile.WorkflowId(Tenant.Scope, run)).FetchHistoryAsync();
-        return history.Events.Select(e => e.EventType).ToArray();
+        return await client.GetWorkflowHandle(DefaultExecutionProfile.WorkflowId(Tenant.Scope, run)).FetchHistoryAsync();
     }
+
+    internal async Task<EventType[]> EngineEventsAsync(Guid run) =>
+        (await EngineHistoryAsync(run)).Events.Select(e => e.EventType).ToArray();
 
     internal async Task WakeWithoutDecisionAsync(Guid run, string node)
     {
