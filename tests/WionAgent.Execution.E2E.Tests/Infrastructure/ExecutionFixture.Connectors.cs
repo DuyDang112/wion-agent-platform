@@ -17,12 +17,17 @@ public sealed partial class ExecutionFixture
     private HttpClient? _connectorClient;
     private string? _connectorOrigin;
     internal string RegistryMcpEndpoint => _connectorOrigin + "/mcp";
+    internal const string TaskConnectorToken = "synthetic-connector-test-only-token";
     internal Guid HttpLookup { get; private set; }
     internal Guid McpLookup { get; private set; }
     internal Guid Mutation { get; private set; }
 
     private async Task StartConnectorAsync()
     {
+        await using (var connection = await _admin.OpenConnectionAsync())
+        await using (var setup = new NpgsqlCommand(await File.ReadAllTextAsync(
+            Path.Combine(_root, "examples/OrderConnector.Api/task-demo.sql")), connection))
+            await setup.ExecuteNonQueryAsync();
         var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
         var port = ((IPEndPoint)listener.LocalEndpoint).Port;
@@ -30,13 +35,33 @@ public sealed partial class ExecutionFixture
         _connectorOrigin = $"http://127.0.0.1:{port}";
         var dll = Path.Combine(_root, "examples", "OrderConnector.Api", "bin", _configuration, "net10.0",
             "WionAgent.Examples.OrderConnector.Api.dll");
-        _connector = new WorkerProcess(_root, dll, new Dictionary<string, string> { ["ASPNETCORE_URLS"] = _connectorOrigin });
+        _connector = new WorkerProcess(_root, dll, new Dictionary<string, string>
+        {
+            ["ASPNETCORE_URLS"] = _connectorOrigin,
+            ["WION_DEMO_TASK_TOKEN"] = TaskConnectorToken,
+            ["WION_DEMO_TASK_DB"] = Required("WION_TEST_CONNECTION")
+        });
         _connectorClient = new HttpClient { BaseAddress = new Uri(_connectorOrigin), Timeout = TimeSpan.FromSeconds(3) };
         await EventuallyAsync(async () =>
         {
             try { using var response = await _connectorClient.GetAsync("/healthz"); return response.IsSuccessStatusCode ? "ready" : null; }
             catch (HttpRequestException) { return null; }
         }, 15);
+    }
+
+    internal async Task<(long Records, long Receives)> TaskReviewStatsAsync(string order)
+    {
+        await using var connection = await _admin.OpenConnectionAsync();
+        await using var query = new NpgsqlCommand("""
+            SELECT count(*),coalesce(sum(receives),0) FROM synthetic_connector.reviews
+            WHERE org=@org AND project=@project AND order_id=@order
+            """, connection);
+        query.Parameters.AddWithValue("org", Tenant.Scope.OrganizationId);
+        query.Parameters.AddWithValue("project", Tenant.Scope.ProjectId);
+        query.Parameters.AddWithValue("order", order);
+        await using var row = await query.ExecuteReaderAsync();
+        await row.ReadAsync();
+        return (row.GetInt64(0), row.GetInt64(1));
     }
 
     internal async Task<(int Calls, int Records)> MutationStatsAsync(string order)

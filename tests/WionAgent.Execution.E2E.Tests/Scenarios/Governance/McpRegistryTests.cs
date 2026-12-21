@@ -14,7 +14,7 @@ public sealed class McpRegistryTests(ExecutionFixture fixture)
     [E2EFact]
     public async Task RegistryToolIsPinnedAndExecutesOnlyWithProjectGrant()
     {
-        await using var platform = await fixture.StartSharedPlatformAsync();
+        await using var platform = await fixture.StartSharedPlatformAsync(enableTasks: true);
         var api = platform.Api;
         Guid org = Guid.NewGuid(), server = Guid.NewGuid(), connection = Guid.NewGuid(), tool = Guid.NewGuid();
         var path = await CreateAsync(api, org, Guid.NewGuid());
@@ -50,8 +50,16 @@ public sealed class McpRegistryTests(ExecutionFixture fixture)
         var run = Guid.NewGuid();
         await Status(api.Client.PostAsJsonAsync(path + "/runs", Run(dep, run)), HttpStatusCode.Accepted);
         Assert.Equal("completed", (await TerminalAsync(api, path, run)).GetProperty("status").GetString());
+        var alias = body with { workflow = workflow with
+            { Name = "registry-task-proof", Nodes = [workflow.Nodes[0] with { Type = "task" }, workflow.Nodes[1]] } };
+        var task = await Body(api.Client.PostAsJsonAsync(path + "/workflows/publish", alias));
+        var taskDeployment = task.GetProperty("deploymentId").GetGuid();
+        var taskRun = Guid.NewGuid();
+        await Status(api.Client.PostAsJsonAsync(path + "/runs", Run(taskDeployment, taskRun)), HttpStatusCode.Accepted);
+        Assert.Equal("completed", (await TerminalAsync(api, path, taskRun)).GetProperty("status").GetString());
         await Status(api.Client.PutAsJsonAsync(mcp + $"/tools/{tool}/permission", new { enabled = false, expectedRevision = 1 }), HttpStatusCode.NoContent);
         await Status(api.Client.PostAsJsonAsync(path + "/workflows/publish", body), HttpStatusCode.UnprocessableEntity);
+        await Status(api.Client.PostAsJsonAsync(path + "/runs", Run(taskDeployment, Guid.NewGuid())), HttpStatusCode.Forbidden);
         var denied = Guid.NewGuid();
         await Status(api.Client.PostAsJsonAsync(path + "/runs", Run(dep, denied)), HttpStatusCode.Accepted);
         Assert.NotEqual("completed", (await TerminalAsync(api, path, denied)).GetProperty("status").GetString());

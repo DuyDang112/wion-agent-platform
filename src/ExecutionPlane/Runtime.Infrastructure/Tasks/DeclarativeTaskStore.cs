@@ -100,7 +100,7 @@ public static class DeclarativeTaskStore
     }
 
     internal static async Task<bool> AllowsAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
-        ProjectScope scope, Guid version, CapabilityDefinition capability, CancellationToken ct)
+        ProjectScope scope, Guid version, CapabilityDefinition capability, CancellationToken ct, long connectionRevision = 0)
     {
         if (capability.TaskSpec is null) return false;
         var pin = capability.TaskSpec.Http;
@@ -114,10 +114,12 @@ public static class DeclarativeTaskStore
                 WHERE p.org=@org AND p.project=@project AND p.capability_version=@id AND p.enabled
                     AND ((NOT @http AND t.operation_version IS NULL) OR
                         (@http AND o.version_id=@operation AND o.digest=@digest AND v.version_id=@connection AND c.enabled
+                         AND (@revision=0 OR c.revision=@revision)
                          AND (v.canonical_json::jsonb->'Authentication'->>'Type'='none' OR c.credential_version=v.version_id)))
             )
             """, ("id", version), ("http", pin is not null), ("operation", pin?.OperationVersionId ?? Guid.Empty),
-            ("digest", pin?.OperationDigest ?? ""), ("connection", pin?.ConnectionVersionId ?? Guid.Empty));
+            ("digest", pin?.OperationDigest ?? ""), ("connection", pin?.ConnectionVersionId ?? Guid.Empty),
+            ("revision", connectionRevision));
         return (bool)(await command.ExecuteScalarAsync(ct))!;
     }
 

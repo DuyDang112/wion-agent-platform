@@ -32,7 +32,12 @@ internal sealed class PinnedTaskReader(NpgsqlDataSource db, PublishedCatalog cat
             return Denied();
         if (capability.TaskSpec is not null &&
             !await DeclarativeTaskStore.AllowsAsync(connection, null, scope.Project, version, capability, ct))
-            return Denied();
+        {
+            var prior = capability.TaskSpec.Http is null ? null : await ToolCallStore.ReadAsync(connection, null, scope, ct);
+            if (prior is null || prior.Invocation != scope.InvocationId || prior.Capability != version ||
+                prior.InputDigest != input.Sha256 || prior.Handler != capability.HandlerKey || prior.RequestFingerprint is null)
+                return Denied();
+        }
 
         return Result<PinnedTaskDefinition>.Success(new(version, digest, kind.Value, capability, input));
     }

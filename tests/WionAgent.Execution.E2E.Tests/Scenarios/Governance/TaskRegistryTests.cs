@@ -101,7 +101,7 @@ public sealed class TaskRegistryTests(ExecutionFixture fixture)
         await Status(api.Client.PostAsJsonAsync(sibling + "/workflows/validate", workflow), HttpStatusCode.UnprocessableEntity);
         var preview = await Body(api.Client.PostAsJsonAsync(path + "/workflows/validate", workflow), HttpStatusCode.OK);
         Assert.Equal("dag-v3", preview.GetProperty("compilerVersion").GetString());
-        await Status(api.Client.PostAsJsonAsync(path + "/workflows/publish", workflow), HttpStatusCode.UnprocessableEntity);
+        await Status(api.Client.PostAsJsonAsync(path + "/workflows/publish", workflow), HttpStatusCode.OK);
         await Status(api.Client.PutAsJsonAsync(path + $"/connections/{id}/state", new { enabled = false, expectedRevision = 2 }), HttpStatusCode.OK);
         await Status(api.Client.PostAsJsonAsync(path + "/workflows/validate", workflow), HttpStatusCode.UnprocessableEntity);
     }

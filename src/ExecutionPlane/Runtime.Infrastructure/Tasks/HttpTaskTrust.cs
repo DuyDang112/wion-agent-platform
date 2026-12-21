@@ -6,6 +6,9 @@ namespace WionAgent.Runtime.Infrastructure;
 
 public static class HttpTaskTrust
 {
+    internal static HttpClient CreateClient() =>
+        McpEgress.CreateClient("WION_TASK_ALLOW_LOCAL_HTTP", "WION_TASK_HTTP_PRIVATE_HOSTS", ["connector-demo", "identity-api"], 16);
+
     public static bool Allows(HttpConnectionDefinition connection)
     {
         if (!Uri.TryCreate(connection.Origin, UriKind.Absolute, out var origin) ||

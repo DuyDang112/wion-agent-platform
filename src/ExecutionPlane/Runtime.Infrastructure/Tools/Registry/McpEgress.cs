@@ -6,7 +6,11 @@ namespace WionAgent.Runtime.Infrastructure;
 public static class McpEgress
 {
     private static readonly IPAddress Ipv6Metadata = IPAddress.Parse("fd00:ec2::254");
-    public static HttpClient CreateClient() => new(new SocketsHttpHandler
+    public static HttpClient CreateClient() =>
+        CreateClient("WION_MCP_ALLOW_LOOPBACK_HTTP", "WION_MCP_PRIVATE_HOSTS", ["connector-demo", "erp-demo", "identity-api"]);
+
+    internal static HttpClient CreateClient(string localSetting, string privateHosts, string[] demoHosts, int maxHeaders = 64) =>
+        new(new SocketsHttpHandler
     {
         AllowAutoRedirect = false,
         UseCookies = false,
@@ -14,15 +18,17 @@ public static class McpEgress
         ConnectTimeout = TimeSpan.FromSeconds(3),
         PooledConnectionLifetime = TimeSpan.FromMinutes(1),
         MaxConnectionsPerServer = 8,
-        ConnectCallback = ConnectAsync
+        MaxResponseHeadersLength = maxHeaders,
+        ConnectCallback = (context, ct) => ConnectAsync(context, localSetting, privateHosts, demoHosts, ct)
     }) { Timeout = TimeSpan.FromSeconds(10) };
 
-    private static async ValueTask<Stream> ConnectAsync(SocketsHttpConnectionContext context, CancellationToken ct)
+    private static async ValueTask<Stream> ConnectAsync(SocketsHttpConnectionContext context,
+        string localSetting, string privateHosts, string[] demoHosts, CancellationToken ct)
     {
         var target = context.DnsEndPoint;
         var addresses = await Dns.GetHostAddressesAsync(target.Host, ct);
-        var permitted = addresses.Where(ip => AllowsAddress(target.Host, ip)).ToArray();
-        if (permitted.Length == 0) throw new HttpRequestException("MCP destination denied.");
+        var permitted = addresses.Where(ip => AllowsAddress(target.Host, ip, localSetting, privateHosts, demoHosts)).ToArray();
+        if (permitted.Length == 0) throw new HttpRequestException("Connector destination denied.");
         var socket = new Socket(SocketType.Stream, ProtocolType.Tcp);
         try
         {
@@ -36,17 +42,17 @@ public static class McpEgress
         }
     }
 
-    private static bool AllowsAddress(string host, IPAddress address)
+    private static bool AllowsAddress(string host, IPAddress address, string localSetting, string privateHosts, string[] demoHosts)
     {
         if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
+        var demo = !ProductionConfiguration.Enabled && Environment.GetEnvironmentVariable(localSetting) == "true";
         if (IPAddress.IsLoopback(address))
-            return !ProductionConfiguration.Enabled && Environment.GetEnvironmentVariable("WION_MCP_ALLOW_LOOPBACK_HTTP") == "true" &&
+            return demo &&
                 Uri.CheckHostName(host) != UriHostNameType.Unknown && (host.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
                     IPAddress.TryParse(host, out var literal) && IPAddress.IsLoopback(literal));
 
-        var privateHost = !ProductionConfiguration.Enabled && Environment.GetEnvironmentVariable("WION_MCP_ALLOW_LOOPBACK_HTTP") == "true" &&
-            (host is "connector-demo" or "erp-demo" or "identity-api") ||
-            (Environment.GetEnvironmentVariable("WION_MCP_PRIVATE_HOSTS") ?? "")
+        var privateHost = demo && demoHosts.Contains(host, StringComparer.Ordinal) ||
+            (Environment.GetEnvironmentVariable(privateHosts) ?? "")
             .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Contains(host, StringComparer.OrdinalIgnoreCase);
         var bytes = address.GetAddressBytes();

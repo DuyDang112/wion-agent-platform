@@ -67,10 +67,18 @@ public sealed class McpClientCredentialsTokenClient(HttpClient http) : IDisposab
     {
         if (route.Mode == "bearer") return route.Secret;
         if (route.Mode != "client_credentials" || route.TokenEndpoint is null || route.Secret is null) return null;
-        using var message = new HttpRequestMessage(HttpMethod.Post, route.TokenEndpoint);
+        var token = await AcquireBearerAsync(route.TokenEndpoint, route.ClientId, route.Secret, route.Scopes, null, ct);
+        return token is not null && (!route.Internal || InternalClaimsMatch(token, route)) ? token : null;
+    }
+
+    internal async Task<string?> AcquireBearerAsync(Uri endpoint, string clientId, string secret, string scopes,
+        string? resource, CancellationToken ct)
+    {
+        using var message = new HttpRequestMessage(HttpMethod.Post, endpoint);
         // RFC6749 client_secret_post; identity client explicitly allows this method.
         var fields = new Dictionary<string, string> { ["grant_type"] = "client_credentials",
-            ["client_id"] = route.ClientId, ["client_secret"] = route.Secret, ["scope"] = route.Scopes };
+            ["client_id"] = clientId, ["client_secret"] = secret, ["scope"] = scopes };
+        if (resource is not null) fields["resource"] = resource;
         message.Content = new FormUrlEncodedContent(fields);
         using var response = await http.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, ct);
         if (!response.IsSuccessStatusCode || response.Content.Headers.ContentLength > 16_384) return null;
@@ -82,8 +90,7 @@ public sealed class McpClientCredentialsTokenClient(HttpClient http) : IDisposab
         return doc.RootElement.TryGetProperty("token_type", out var t) &&
             string.Equals(t.GetString(), "Bearer", StringComparison.OrdinalIgnoreCase) &&
             doc.RootElement.TryGetProperty("access_token", out var a) &&
-            a.GetString() is { Length: >= 1 and <= 8192 } token && token.All(c => c > 32 && c < 127) &&
-            (!route.Internal || InternalClaimsMatch(token, route)) ? token : null;
+            a.GetString() is { Length: >= 1 and <= 8192 } token && token.All(c => c > 32 && c < 127) ? token : null;
     }
     // This is a binding sanity check of the token acquired from the trusted HTTPS token endpoint,
     // not signature validation. The internal MCP resource server MUST validate issuer/signature/audience.

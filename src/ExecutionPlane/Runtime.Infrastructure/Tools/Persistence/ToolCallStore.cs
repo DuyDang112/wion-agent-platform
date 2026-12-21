@@ -10,13 +10,14 @@ namespace WionAgent.Runtime.Infrastructure;
 
 public sealed record ToolClaim(bool MayDispatch, ArtifactReference? Output);
 internal sealed record ToolCallRow(Guid Invocation, Guid Capability, string InputDigest, string Handler,
-    bool Mutation, int Attempt, string State, ArtifactReference? Output);
+    bool Mutation, int Attempt, string State, ArtifactReference? Output, string? RequestFingerprint);
 
 /// <summary>Persist a send-once permit before I/O; confirm output and receipt in one transaction.</summary>
 public sealed partial class ToolCallStore(NpgsqlDataSource db, ArtifactCrypto crypto, PublishedCatalog catalog,
     RunActivityAuthorizer auth)
 {
-    public async Task<Result<ToolClaim>> ClaimAsync(ToolRequest request, string handler, bool mutation, bool allowNewDispatch, CancellationToken ct)
+    public async Task<Result<ToolClaim>> ClaimAsync(ToolRequest request, string handler, bool mutation, bool allowNewDispatch,
+        CancellationToken ct, string? requestFingerprint = null, long httpRevision = 0)
     {
         var scope = request.Scope;
         await using var c = await Db.OpenAsync(db, scope.Project, ct);
@@ -58,7 +59,8 @@ public sealed partial class ToolCallStore(NpgsqlDataSource db, ArtifactCrypto cr
         if (prior is not null)
         {
             if (prior.Invocation != scope.InvocationId || prior.Capability != request.ToolVersionId ||
-                prior.InputDigest != request.Input.Sha256 || prior.Handler != handler || prior.Mutation != mutation)
+                prior.InputDigest != request.Input.Sha256 || prior.Handler != handler || prior.Mutation != mutation ||
+                prior.RequestFingerprint != requestFingerprint)
                 return Denied<ToolClaim>();
             if (prior.State != "confirmed")
             {
@@ -71,24 +73,29 @@ public sealed partial class ToolCallStore(NpgsqlDataSource db, ArtifactCrypto cr
             return RuntimeErrors.Fail<ToolClaim>("project_mutation_disabled", ErrorKind.Forbidden);
         if (McpRegistry.IsHandler(handler) && !await McpRegistry.AllowsAsync(c, tx, scope.Project, request.ToolVersionId, handler, ct))
             return Denied<ToolClaim>();
+        if (cap.TaskSpec?.Http is not null && (httpRevision < 1 || requestFingerprint is not { Length: 64 } ||
+            !await DeclarativeTaskStore.AllowsAsync(c, tx, scope.Project, request.ToolVersionId, cap, ct, httpRevision)))
+            return Denied<ToolClaim>();
         if (!allowNewDispatch) return RuntimeErrors.Fail<ToolClaim>("connector_disabled", ErrorKind.Forbidden);
         await using (var insert = Db.Command(c, tx, scope, """
             INSERT INTO execution.tool_calls(org,project,run_id,node_id,invocation_id,capability_version,input_digest,
-                handler_key,mutation,dispatch_attempt,state)
-            VALUES(@org,@project,@run,@node,@invocation,@cap,@digest,@handler,@mutation,@attempt,'dispatching')
+                handler_key,mutation,dispatch_attempt,state,request_fingerprint)
+            VALUES(@org,@project,@run,@node,@invocation,@cap,@digest,@handler,@mutation,@attempt,'dispatching',NULLIF(@fingerprint,''))
             """, ("node", scope.StepKey), ("invocation", scope.InvocationId), ("cap", request.ToolVersionId),
-            ("digest", request.Input.Sha256), ("handler", handler), ("mutation", mutation), ("attempt", scope.AttemptNo)))
+            ("digest", request.Input.Sha256), ("handler", handler), ("mutation", mutation), ("attempt", scope.AttemptNo),
+            ("fingerprint", requestFingerprint ?? "")))
             await insert.ExecuteNonQueryAsync(ct);
         await tx.CommitAsync(ct);
         return Result<ToolClaim>.Success(new(true, null));
     }
 
-    public async Task<Result<ArtifactReference>> ConfirmAsync(ToolRequest request, string json, CancellationToken ct, long mcpRevision = 0)
+    public async Task<Result<ArtifactReference>> ConfirmAsync(ToolRequest request, string json, CancellationToken ct,
+        long mcpRevision = 0, long httpRevision = 0)
     {
         var scope = request.Scope;
         await using var c = await Db.OpenAsync(db, scope.Project, ct);
         await using var tx = await c.BeginTransactionAsync(ct);
-        if (mcpRevision != 0 && await ProjectExecutionPolicy.ReadAsync(c, tx, scope.Project, false, ct) is null)
+        if ((mcpRevision != 0 || httpRevision != 0) && await ProjectExecutionPolicy.ReadAsync(c, tx, scope.Project, false, ct) is null)
             return Denied<ArtifactReference>();
         if (!await PostgresRunStore.IsActiveAsync(c, tx, scope, true, ct) || !await auth.CheckDbAsync(c, tx, scope, ct))
             return Denied<ArtifactReference>();
@@ -103,6 +110,9 @@ public sealed partial class ToolCallStore(NpgsqlDataSource db, ArtifactCrypto cr
             cap is null || !JsonPayload.IsValid(json) || !BoundedObjectSchema.Validate(json, cap.OutputSchema))
             return Denied<ArtifactReference>();
         if (mcpRevision != 0 && !await McpRegistry.AllowsAsync(c, tx, scope.Project, request.ToolVersionId, row.Handler, ct, mcpRevision))
+            return Denied<ArtifactReference>();
+        if (cap.TaskSpec?.Http is not null && (httpRevision < 1 || row.RequestFingerprint is null ||
+            !await DeclarativeTaskStore.AllowsAsync(c, tx, scope.Project, request.ToolVersionId, cap, ct, httpRevision)))
             return Denied<ArtifactReference>();
         var reference = JsonPayload.Reference(ExecutionIdentity.StepOutput(scope), json);
         var saved = await PostgresJsonArtifacts.PutAsync(crypto, c, tx, scope.Project, scope.RunId, reference, "tool_output", json, ct);

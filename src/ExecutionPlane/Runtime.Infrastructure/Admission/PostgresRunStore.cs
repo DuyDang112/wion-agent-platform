@@ -6,6 +6,7 @@ using Npgsql;
 using WionAgent.BuildingBlocks.Domain;
 using WionAgent.Runtime.Abstractions;
 using WionAgent.Runtime.Abstractions.Execution;
+using WionAgent.Workflow.Compiler;
 
 namespace WionAgent.Runtime.Infrastructure;
 
@@ -61,7 +62,8 @@ public sealed partial class PostgresRunStore(NpgsqlDataSource db, ArtifactCrypto
                 return previous == fingerprint ? Result<WorkflowStart>.Success(start)
                     : RuntimeErrors.Fail<WorkflowStart>("run_admission_conflict", ErrorKind.Conflict);
         }
-        if (!await DeclarativeTaskStore.AllowsWorkflowAsync(c, tx, project, plan, ct))
+        if (plan.CompilerVersion == WorkflowCompiler.TaskVersion && !DeclarativeTaskStore.PublicationEnabled ||
+            !await DeclarativeTaskStore.AllowsWorkflowAsync(c, tx, project, plan, ct))
             return RuntimeErrors.Fail<WorkflowStart>("task_permission_denied", ErrorKind.Forbidden);
         foreach (var route in pin.Value.AgentRoutes())
             if (!settings.Allows(route.Model.Provider) ||

@@ -28,11 +28,13 @@ internal static class TaskWorkerComposition
         }
         if (pools.Contains("tool"))
         {
-            required.Add(TaskKind.LegacyTool);
+            required.AddRange([TaskKind.LegacyTool, TaskKind.Http, TaskKind.Mcp]);
             services.AddKeyedScoped<IToolInvoker, ReadOnlyOrderTool>("orders.lookup-tool.v1");
             services.AddRegisteredConnectors(includeMutation: true);
-            services.AddScoped<LegacyToolTaskExecutor>();
-            executors.Add((TaskKind.LegacyTool, typeof(LegacyToolTaskExecutor)));
+            services.AddScoped<GovernedToolTaskExecutor>();
+            executors.Add((TaskKind.LegacyTool, typeof(GovernedToolTaskExecutor)));
+            executors.Add((TaskKind.Http, typeof(GovernedToolTaskExecutor)));
+            executors.Add((TaskKind.Mcp, typeof(GovernedToolTaskExecutor)));
         }
         services.AddSingleton(new TaskExecutorRegistry(executors, required));
         services.AddScoped<ITaskRuntime>(sp => new TaskRuntime(sp.GetRequiredService<IPinnedTaskReader>(),

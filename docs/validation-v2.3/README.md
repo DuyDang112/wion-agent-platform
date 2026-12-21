@@ -139,3 +139,24 @@ sessions. Aggregate comparisons preserved 139 manifests, 229 ledger events,
 37 tool receipts, 130 outbox records and three pending holds. All five new
 tables had forced RLS. The runtime role lacked permission writes and the control
 role could rotate credentials without updating immutable connection versions.
+
+## Phase 5 — governed external tasks
+
+HTTP tasks bind primitive fields to the approved operation and use the existing
+`IToolInvoker`, dispatch permit and signed-off artifact/receipt transaction.
+New HTTP claims persist a fingerprint for the exact operation, mapped request
+and input reference. Registered MCP task aliases reuse the existing capability
+ID, registry grant and protected invoker.
+
+Locked restore and Release build passed. The focused suite passed all 19
+retained registry, MCP, connector, scope, and worker cases. The new HTTP case
+initially used a fixture without explicit route membership and then a fixture
+admission shortcut without the feature flag. After moving it onto the scoped,
+feature-enabled API, the case passed. It verified no dispatch for invalid path
+binding, no redirects, unknown receipts for invalid responses or lost
+confirmation, zero effects after approval rejection, one confirmed effect on
+success, and one durable effect after killing the Task Worker. Revoking the
+task grant denied fresh admission.
+
+The synthetic connector persisted scoped action-key idempotency in PostgreSQL.
+No real business service or provider was used.

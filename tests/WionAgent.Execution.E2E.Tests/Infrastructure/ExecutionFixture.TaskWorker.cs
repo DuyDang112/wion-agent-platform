@@ -7,7 +7,18 @@ namespace WionAgent.Execution.E2E.Tests.Infrastructure;
 
 public sealed partial class ExecutionFixture
 {
-    internal async Task<Uri> StartConsolidatedWorkerAsync(int? projectSlots = null)
+    internal async Task GrantFixtureOrganizationAdminAsync()
+    {
+        await using var connection = await _admin.OpenConnectionAsync();
+        await using var grant = new NpgsqlCommand("""
+            INSERT INTO control.org_members(org,subject,role) VALUES(@org,'local:platform-admin','admin')
+            ON CONFLICT DO NOTHING
+            """, connection);
+        grant.Parameters.AddWithValue("org", Tenant.Scope.OrganizationId);
+        await grant.ExecuteNonQueryAsync();
+    }
+
+    internal async Task<Uri> StartConsolidatedWorkerAsync(int? projectSlots = null, bool enableTasks = false)
     {
         foreach (var pool in new[] { "Workflow", "Activity", "Tool" })
             await StopAsync(pool);
@@ -15,7 +26,7 @@ public sealed partial class ExecutionFixture
         listener.Start();
         var port = ((IPEndPoint)listener.LocalEndpoint).Port;
         listener.Stop();
-        Start("Task", probePort: port, taskProjectSlots: projectSlots);
+        Start("Task", probePort: port, taskProjectSlots: projectSlots, enableTasks: enableTasks);
         return new($"http://127.0.0.1:{port}");
     }
 

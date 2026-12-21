@@ -4,7 +4,7 @@ using WionAgent.Runtime.Abstractions;
 
 namespace WionAgent.Runtime.Infrastructure;
 
-public sealed class LegacyToolTaskExecutor(IServiceProvider services) : ITaskExecutor
+public sealed class GovernedToolTaskExecutor(IServiceProvider services) : ITaskExecutor
 {
     public async Task<Result<TaskExecutionResult>> ExecuteAsync(PinnedTaskDefinition task,
         TaskExecutionRequest request, string input, CancellationToken ct)

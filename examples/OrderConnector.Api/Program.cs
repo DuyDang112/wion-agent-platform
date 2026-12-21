@@ -1,9 +1,11 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
+using WionAgent.Examples.OrderConnector.Api;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 16_384);
 var app = builder.Build();
+using var taskOrders = TaskOrderEndpoints.Map(app);
 var requests = new ConcurrentDictionary<string, int>(StringComparer.Ordinal);
 var sessions = new ConcurrentDictionary<string, bool>(StringComparer.Ordinal);
 var mutations = new ConcurrentDictionary<string, string>(StringComparer.Ordinal);

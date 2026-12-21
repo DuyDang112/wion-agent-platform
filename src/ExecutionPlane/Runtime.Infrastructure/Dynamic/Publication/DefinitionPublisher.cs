@@ -34,7 +34,12 @@ public sealed class DefinitionPublisher(NpgsqlDataSource admin)
     {
         var plan = new WorkflowCompiler().Compile(definition, capabilities);
         if (plan.CompilerVersion == WorkflowCompiler.TaskVersion)
-            throw new DefinitionException("Task workflow publication is disabled.");
+        {
+            if (!DeclarativeTaskStore.PublicationEnabled ||
+                plan.Nodes.Any(node => node.TaskKind is not (null or TaskKind.Http or TaskKind.Mcp)))
+                throw new DefinitionException("Task workflow publication is disabled for this plan.");
+            await DeclarativeTaskStore.LockProjectAsync(c, tx, scope, false, ct);
+        }
         var profile = provider switch
         {
             "mock" => DefaultExecutionProfile.Deployment,
@@ -89,6 +94,8 @@ public sealed class DefinitionPublisher(NpgsqlDataSource admin)
             await PublishVersionAsync(c, tx, scope, "capability", capability.Name, capability.Version,
                 versionId, DefinitionContent.Encode(capability), ct);
         }
+        if (!await DeclarativeTaskStore.AllowsWorkflowAsync(c, tx, scope, plan, ct))
+            throw new DefinitionException("A pinned task is not permitted.");
 
         await PublishVersionAsync(c, tx, scope, "workflow", plan.Name, plan.Version,
             plan.WorkflowVersionId, DefinitionContent.Encode(plan), ct);

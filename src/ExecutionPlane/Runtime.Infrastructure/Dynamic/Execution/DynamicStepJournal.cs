@@ -126,7 +126,8 @@ public sealed class DynamicStepJournal(
             var receipt = await ToolCallStore.ReadAsync(c, tx, scope, ct);
             if (receipt is not { State: "confirmed" } || receipt.Output != output ||
                 receipt.Invocation != scope.InvocationId || receipt.Capability != node.CapabilityVersionId ||
-                receipt.InputDigest != input.Sha256 || receipt.Handler != cap.HandlerKey) return null;
+                receipt.InputDigest != input.Sha256 || receipt.Handler != cap.HandlerKey ||
+                cap.TaskSpec?.Http is not null && receipt.RequestFingerprint is null) return null;
         }
         return node.Next;
     }

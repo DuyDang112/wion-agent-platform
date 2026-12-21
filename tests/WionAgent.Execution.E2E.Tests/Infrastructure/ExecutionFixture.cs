@@ -80,7 +80,7 @@ public sealed partial class ExecutionFixture : IAsyncLifetime
         new DefinitionPublisher(_admin).PublishAsync(tenant.Scope, definition, Definitions.Capabilities(), "mock", ct);
 
     internal void Start(string pool, string? fault = null, bool mutations = true, int? probePort = null,
-        int? taskProjectSlots = null)
+        int? taskProjectSlots = null, bool enableTasks = false)
     {
         if (_workers.ContainsKey(pool)) throw new InvalidOperationException("Worker already running.");
         var host = pool == "DurableDispatchReplica" ? "DurableDispatch" : pool;
@@ -103,6 +103,14 @@ public sealed partial class ExecutionFixture : IAsyncLifetime
         if (task) env["WION_TASK_POOLS"] = string.Join(",", logicalPools);
         if (probePort is { } port) env["WION_WORKER_PROBE_PORT"] = port.ToString(System.Globalization.CultureInfo.InvariantCulture);
         if (taskProjectSlots is { } slots) env["WION_TASK_PROJECT_SLOTS"] = slots.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (enableTasks)
+        {
+            env["WION_ENABLE_DECLARATIVE_TASKS"] = "true";
+            env["WION_TASK_ALLOW_LOCAL_HTTP"] = "true";
+            env["WION_TASK_HTTP_ORIGINS"] = _connectorOrigin!;
+            env["WION_CREDENTIAL_KEY_BASE64"] = Convert.ToBase64String(System.Security.Cryptography.SHA256.HashData(Tenant.Key));
+            env["WION_CREDENTIAL_KEY_ID"] = "test-provider";
+        }
         if (pool is "Task" or "Tool" or "Agent")
         {
             env["WION_CONNECTOR_BASE_URL"] = _connectorOrigin!;

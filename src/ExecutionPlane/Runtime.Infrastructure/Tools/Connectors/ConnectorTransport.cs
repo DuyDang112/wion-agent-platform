@@ -6,15 +6,35 @@ using WionAgent.Runtime.Abstractions;
 
 namespace WionAgent.Runtime.Infrastructure;
 
-public sealed class ConnectorTransport(HttpClient http, HttpClient? guarded = null) : IDisposable
+public sealed class ConnectorTransport(HttpClient http, HttpClient? guarded = null, HttpClient? declarative = null) : IDisposable
 {
     public void Dispose()
     {
         http.Dispose();
         guarded?.Dispose();
+        declarative?.Dispose();
     }
 
     private HttpClient Client(bool useLegacyToken) => useLegacyToken ? http : guarded ?? http;
+
+    internal async Task<string> SendTaskAsync(BoundHttpRequest call, string actionKey, string? bearer, CancellationToken ct)
+    {
+        var client = declarative ?? throw new InvalidOperationException("HTTP task transport unavailable.");
+        using var request = new HttpRequestMessage(new HttpMethod(call.Method), call.Endpoint);
+        if (call.Body is { } body) request.Content = new StringContent(body, Encoding.UTF8, "application/json");
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        request.Headers.Add("Idempotency-Key", actionKey);
+        if (bearer is not null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
+        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+        var type = response.Content.Headers.ContentType;
+        if (!response.IsSuccessStatusCode || type?.MediaType != "application/json" ||
+            type.CharSet is { } charset && !charset.Equals("utf-8", StringComparison.OrdinalIgnoreCase) ||
+            response.Content.Headers.ContentLength > 16_384)
+            throw new InvalidDataException("Unsupported HTTP task response.");
+        await using var stream = await response.Content.ReadAsStreamAsync(ct);
+        var raw = await ReadJsonAsync(stream, ct);
+        return JsonPayload.IsValid(raw) ? raw : throw new InvalidDataException("Invalid HTTP task response JSON.");
+    }
 
     internal async Task CloseSessionAsync(Uri endpoint, string session, CancellationToken ct, string? bearer = null, bool useLegacyToken = true)
     {
