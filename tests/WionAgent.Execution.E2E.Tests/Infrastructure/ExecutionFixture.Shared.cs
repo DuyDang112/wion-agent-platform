@@ -7,7 +7,7 @@ public sealed partial class ExecutionFixture
 {
     private Dictionary<string, string>? _sharedTokens;
 
-    internal async Task<SharedPlatformHarness> StartSharedPlatformAsync(bool workers = true)
+    internal async Task<SharedPlatformHarness> StartSharedPlatformAsync(bool workers = true, bool enableTasks = false)
     {
         if (_sharedTokens is null)
         {
@@ -21,7 +21,7 @@ public sealed partial class ExecutionFixture
                 await cmd.ExecuteNonQueryAsync();
             }
         }
-        var api = await StartAuthoringAsync(sharedOperator: _sharedTokens["operator"]);
+        var api = await StartAuthoringAsync(sharedOperator: _sharedTokens["operator"], enableTasks: enableTasks);
         var processes = new List<WorkerProcess>();
         try
         {

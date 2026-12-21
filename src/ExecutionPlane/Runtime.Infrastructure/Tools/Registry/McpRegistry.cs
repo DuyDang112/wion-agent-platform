@@ -38,17 +38,18 @@ public static class McpRegistry
             .Contains(string.Join('|', endpoint, token, authorization, redirect), StringComparer.Ordinal);
 
     public static async Task<CapabilityDefinition[]> ReadCapabilitiesAsync(NpgsqlConnection c, NpgsqlTransaction tx,
-        ProjectScope scope, CancellationToken ct)
+        ProjectScope scope, CancellationToken ct, string? reference = null)
     {
         await using var cmd = Db.Command(c, tx, scope, Guid.Empty, """
             SELECT t.capability_json,t.digest,t.capability_version FROM execution.mcp_tools t
             JOIN execution.tool_permissions p ON (p.org,p.project,p.tool_id)=(t.org,t.project,t.id)
             JOIN execution.mcp_connections x ON (x.org,x.project,x.id)=(t.org,t.project,t.connection_id)
             WHERE t.org=@org AND t.project=@project AND p.enabled AND x.enabled
+              AND (@reference='' OR t.capability_json::jsonb->>'Reference'=@reference)
               AND x.auth_mode IN ('bearer','client_credentials')
               AND (x.expires_at IS NULL OR x.expires_at>statement_timestamp() OR x.oauth_refresh IS NOT NULL)
             ORDER BY t.id LIMIT 101
-            """);
+            """, ("reference", reference ?? ""));
         await using var row = await cmd.ExecuteReaderAsync(ct);
         List<CapabilityDefinition> result = [];
         while (await row.ReadAsync(ct))

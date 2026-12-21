@@ -27,7 +27,8 @@ internal static class AuthoringEndpoints
                 {
                     Workflow = YamlDefinitionReader.ReadWorkflow(request.WorkflowYaml),
                     Agents = request.AgentYaml.Select(YamlDefinitionReader.ReadCapability).ToArray(),
-                    Provider = request.Provider
+                    Provider = request.Provider,
+                    TaskVersions = request.TaskVersions
                 };
                 if (result.Agents.Any(a => a.Kind != "agent")) return ApiResults.Invalid();
                 return Results.Ok(result);

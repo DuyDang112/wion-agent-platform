@@ -89,7 +89,11 @@ public sealed class PublishedCatalog(NpgsqlDataSource db, PublishedSnapshotCache
                 if ((bool?)await version.ExecuteScalarAsync(ct) != true) return Invalid();
                 if (compiled.CompilerVersion == WorkflowCompiler.TaskVersion)
                     foreach (var node in compiled.Nodes.Where(node => node.IsExecutable || node.TaskKind is not null))
-                        if (await CapabilityReader.ReadAsync(c, tx, scope, node, ct) is null) return Invalid();
+                    {
+                        var capability = await CapabilityReader.ReadAsync(c, tx, scope, node, ct);
+                        if (capability is null || capability.TaskSpec?.Http is { } operation &&
+                            !await DeclarativeTaskStore.VerifyOperationPinAsync(c, tx, scope, operation, ct)) return Invalid();
+                    }
             }
             var stepModels = new Dictionary<string, AgentModelSnapshot>(StringComparer.Ordinal);
             foreach (var step in m.AgentModels ?? [])

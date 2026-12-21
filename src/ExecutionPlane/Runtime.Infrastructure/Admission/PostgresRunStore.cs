@@ -61,6 +61,8 @@ public sealed partial class PostgresRunStore(NpgsqlDataSource db, ArtifactCrypto
                 return previous == fingerprint ? Result<WorkflowStart>.Success(start)
                     : RuntimeErrors.Fail<WorkflowStart>("run_admission_conflict", ErrorKind.Conflict);
         }
+        if (!await DeclarativeTaskStore.AllowsWorkflowAsync(c, tx, project, plan, ct))
+            return RuntimeErrors.Fail<WorkflowStart>("task_permission_denied", ErrorKind.Forbidden);
         foreach (var route in pin.Value.AgentRoutes())
             if (!settings.Allows(route.Model.Provider) ||
                 !await ModelRegistry.EnabledAsync(c, tx, project, route.Manifest.ModelVersionId, ct) ||

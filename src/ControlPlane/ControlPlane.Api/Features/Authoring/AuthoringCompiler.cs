@@ -48,6 +48,18 @@ internal sealed class AuthoringCompiler(BusinessCatalog catalog, ControlDatabase
             throw new DefinitionException("Invalid authoring bundle.");
         var registry = await McpRegistry.ReadCapabilitiesAsync(c, tx, db.Scope, ct);
         var capabilities = catalog.Capabilities.Concat(request.Agents).Concat(registry).ToList();
+        var taskPins = request.TaskVersions ?? [];
+        if (taskPins.Length > 32 || taskPins.Any(pin => pin is null || pin.VersionId == Guid.Empty ||
+            pin.Digest is not { Length: 64 } || pin.Digest.Any(c => c is not (>= '0' and <= '9' or >= 'a' and <= 'f'))) ||
+            taskPins.Select(pin => pin.VersionId).Distinct().Count() != taskPins.Length)
+            throw new DefinitionException("Invalid task version pins.");
+        if (taskPins.Length > 0)
+        {
+            await DeclarativeTaskStore.LockProjectAsync(c, tx, db.Scope, false, ct);
+            foreach (var task in taskPins.OrderBy(pin => pin.VersionId))
+                capabilities.Add(await DeclarativeTaskStore.ReadGrantedVersionAsync(c, tx, db.Scope, task.VersionId, task.Digest, ct)
+                    ?? throw new DefinitionException("Pinned task version is unavailable."));
+        }
         // Lock exact agent draft revisions; stale or archived references cannot silently publish latest.
         foreach (var pin in request.AgentDrafts.OrderBy(p => p.Id))
         {
@@ -60,6 +72,9 @@ internal sealed class AuthoringCompiler(BusinessCatalog catalog, ControlDatabase
             capabilities.Add(JsonSerializer.Deserialize<CapabilityDefinition>(raw, DraftJson.Options)!);
         }
         var plan = new WorkflowCompiler().Compile(request.Workflow, capabilities);
+        if (!taskPins.Select(pin => pin.VersionId).ToHashSet().SetEquals(plan.Nodes
+            .Where(node => node.TaskKind is not (null or TaskKind.Mcp)).Select(node => node.CapabilityVersionId!.Value)))
+            throw new DefinitionException("Workflow must pin precisely the declarative tasks it references.");
         await using (var gate = db.Command(c, tx, "SELECT pg_advisory_xact_lock_shared(hashtextextended(@org::text || ':' || @project::text,1810))"))
             await gate.ExecuteNonQueryAsync(ct);
         await using var settings = db.Command(c, tx, """

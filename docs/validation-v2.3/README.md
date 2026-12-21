@@ -117,3 +117,25 @@ and manifest bytes, typed YAML/JSON literals, exact references, MCP identity,
 HTTP binding, mutation approval, unsupported exposure and strict YAML input.
 All 19 affected authoring, draft, idempotency, workflow and approval E2E cases
 passed. The same four exact v2.2 history cases replayed with the new reader.
+
+## Phase 4 — project registry and migration
+
+Migration 007 adds forced-RLS tables for HTTP connection and operation versions,
+task bindings, and independent CAS permissions. Canonical task bytes remain in
+the existing capability catalog. Connection credentials are encrypted with the
+scoped credential vault. Workflow authoring accepts exact task version/digest
+pins, and declarative workflow publication remains gated.
+
+Locked restore and Release build passed with zero warnings and errors. All 79
+workflow and 17 runtime unit tests passed. On the first focused E2E run, a new
+task version reused a legacy capability reference and failed graph compilation.
+Task publication now rejects that collision. All ten affected E2E tests
+passed on the final fresh 001–007 install, including duplicate reference, draft
+CAS, credential authorization, tenant isolation, version grants, revocation,
+and existing authoring and MCP behavior.
+
+Applied only 007 to a populated 001–006 database with no active client
+sessions. Aggregate comparisons preserved 139 manifests, 229 ledger events,
+37 tool receipts, 130 outbox records and three pending holds. All five new
+tables had forced RLS. The runtime role lacked permission writes and the control
+role could rotate credentials without updating immutable connection versions.

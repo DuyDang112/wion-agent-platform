@@ -25,6 +25,7 @@ internal sealed class ControlReadContext(DbContextOptions<ControlReadContext> op
         Map<ConversationRow>("agent_conversations", "execution");
         Map<UsageRow>("usage_ledger", "execution");
         Map<BudgetRow>("budget_accounts", "execution");
+        Map<HttpConnectionRow>("http_connections", "execution");
         void Map<T>(string table, string schema) where T : class
         {
             var entity = model.Entity<T>();

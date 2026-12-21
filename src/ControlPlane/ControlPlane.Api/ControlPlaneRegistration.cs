@@ -27,6 +27,9 @@ internal static class ControlPlaneRegistration
         services.AddScoped<OrganizationProviderService>();
         services.AddScoped<McpRegistryService>();
         services.AddScoped<McpRegistryQueries>();
+        services.AddScoped<ConnectionCommands>();
+        services.AddScoped<TaskRegistryCommands>();
+        services.AddScoped<TaskRegistryQueries>();
         services.AddScoped<McpDiscovery>();
         services.AddSingleton(_ => new ConnectorTransport(McpEgress.CreateClient()));
         services.AddSingleton<McpConnector>();
@@ -56,6 +59,8 @@ internal static class ControlPlaneRegistration
         GovernanceEndpoints.Map(project);
         ModelCatalogEndpoints.Map(root, project);
         McpRegistryEndpoints.Map(project);
+        ConnectionEndpoints.Map(project);
+        TaskRegistryEndpoints.Map(project);
         if (app.Configuration.GetValue<bool>("WION_LEGACY_PROJECT_ROUTES") && app.Configuration["WION_AUTH_MODE"] == "local")
             MapProject(root);
     }

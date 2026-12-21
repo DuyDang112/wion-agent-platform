@@ -11,6 +11,9 @@ internal sealed class SaveDraft(ControlDatabase db, AuthoringCompiler compiler)
         SaveAsync(request.Id, request.ExpectedRevision, "workflow", request.Definition?.Workflow?.Name,
             request.Definition, actor, ct);
 
+    internal Task<IResult> TaskAsync(SaveTaskDraft request, string actor, CancellationToken ct) =>
+        SaveAsync(request.Id, request.ExpectedRevision, "task", request.Definition.Name, request.Definition, actor, ct);
+
     internal async Task<IResult> AgentAsync(AgentDraftWrite request, string actor, CancellationToken ct)
     {
         try { await compiler.ValidateAgentAsync(request.Definition, ct); }

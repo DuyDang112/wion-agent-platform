@@ -42,7 +42,7 @@ services:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
       # Check schema, not just the temporary init server.
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U wion -d wionagent && psql -U wion -d wionagent -Atc \"select to_regclass('execution.platform_model_catalog') is not null and to_regclass('execution.organization_model_providers') is not null\" | grep -qx t"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U wion -d wionagent && psql -U wion -d wionagent -Atc \"select to_regclass('execution.platform_model_catalog') is not null and to_regclass('execution.organization_model_providers') is not null and to_regclass('execution.task_permissions') is not null\" | grep -qx t"]
       interval: 3s
       timeout: 5s
       retries: 30

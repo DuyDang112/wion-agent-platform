@@ -22,13 +22,16 @@ internal sealed class PinnedTaskReader(NpgsqlDataSource db, PublishedCatalog cat
 
         var kind = (node.Type, authority.BoundActivityType) switch
         {
-            ("activity", DynamicExecution.BusinessActivity) => TaskKind.Custom,
-            ("tool", DynamicExecution.ToolActivity) => TaskKind.LegacyTool,
+            ("activity", DynamicExecution.BusinessActivity) => node.TaskKind ?? TaskKind.Custom,
+            ("tool", DynamicExecution.ToolActivity) => node.TaskKind ?? TaskKind.LegacyTool,
             _ => (TaskKind?)null
         };
         if (kind is null ||
             await DynamicStepRows.GetPreparedInputAsync(connection, null, scope, ct) is not { } input ||
             await CapabilityReader.ReadAsync(connection, null, scope.Project, node, ct) is not { } capability)
+            return Denied();
+        if (capability.TaskSpec is not null &&
+            !await DeclarativeTaskStore.AllowsAsync(connection, null, scope.Project, version, capability, ct))
             return Denied();
 
         return Result<PinnedTaskDefinition>.Success(new(version, digest, kind.Value, capability, input));

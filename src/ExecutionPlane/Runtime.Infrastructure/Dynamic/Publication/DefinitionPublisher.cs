@@ -21,6 +21,11 @@ public sealed class DefinitionPublisher(NpgsqlDataSource admin)
         return id;
     }
 
+    public static Task PublishCapabilityInTransactionAsync(NpgsqlConnection connection, NpgsqlTransaction transaction,
+        ProjectScope scope, CapabilityDefinition capability, CancellationToken ct) =>
+        PublishVersionAsync(connection, transaction, scope, "capability", capability.Name, capability.Version,
+            DefinitionContent.Pin(capability).Id, DefinitionContent.Encode(capability), ct);
+
     /// <summary>Publish and atomically commit caller-owned control-plane metadata in the same transaction.
     /// Caller must use a trusted, scoped publisher connection and roll back on any failure.</summary>
     public async Task<Guid> PublishInTransactionAsync(NpgsqlConnection c, NpgsqlTransaction tx,

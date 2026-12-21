@@ -5,7 +5,8 @@ namespace WionAgent.Execution.E2E.Tests.Infrastructure;
 
 public sealed partial class ExecutionFixture
 {
-    internal async Task<AuthoringHarness> StartAuthoringAsync(TestTenant? selected = null, string? sharedOperator = null)
+    internal async Task<AuthoringHarness> StartAuthoringAsync(TestTenant? selected = null, string? sharedOperator = null,
+        bool enableTasks = false)
     {
         var tenant = selected ?? Tenant;
         var listener = new TcpListener(IPAddress.Loopback, 0);
@@ -36,6 +37,12 @@ public sealed partial class ExecutionFixture
             ["WION_PROJECT_ID"] = tenant.Scope.ProjectId.ToString(),
             ["WION_OPERATOR_TOKEN"] = sharedOperator ?? tenant.Tokens["operator"]
         };
+        if (enableTasks)
+        {
+            env["WION_ENABLE_DECLARATIVE_TASKS"] = "true";
+            env["WION_TASK_ALLOW_LOCAL_HTTP"] = "true";
+            env["WION_TASK_HTTP_ORIGINS"] = _connectorOrigin!;
+        }
         foreach (var (role, token) in tokens) env["WION_API_" + role.ToUpperInvariant().Replace('-', '_') + "_TOKEN"] = token;
         var dll = Path.Combine(_root, "src", "ControlPlane", "ControlPlane.Api", "bin", _configuration,
             "net10.0", "WionAgent.ControlPlane.Api.dll");
