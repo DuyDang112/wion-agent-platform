@@ -130,3 +130,24 @@ PostgreSQL unique constraint. The model also uses the historical
 `cardinality(permissions) BETWEEN 1 AND 4` expression to preserve PostgreSQL's
 stored expression structure. Runtime startup still used the legacy authority
 during this check.
+
+## P2 fresh EF baseline
+
+The migration ID is `20261221081947_InitialPlatformBaseline`. The EF model
+drift check passed. Role provisioning ran in a separate empty PostgreSQL
+cluster and created both non-owner roles. The regular EF migration SQL then
+applied to an empty database in that cluster. Its SHA-256 was
+`a43a069c16484b3070a49e82d6487e5966a3374d1e161b2c4de6f96f36a6c894`.
+
+`diff -u` found zero differences between the two platform-only schema dumps.
+That comparison covers the nullable unique constraint, function bodies,
+owners, schema and column ACLs, RLS flags, policy definitions and triggers.
+The fresh database matched both built-in model and price digests and the
+four topology rows. EF recorded product version 10.0.16. Bootstrap and both
+model catalog and provider/MCP permission suites passed after local
+membership provisioning was enabled.
+
+EF's idempotent SQL wrapper indented the statements inside dollar-quoted
+function bodies in the first comparison. The regular SQL artifact preserved
+the exact stored definitions. The deployment runner uses regular provider SQL
+with its own verified history and transaction.
