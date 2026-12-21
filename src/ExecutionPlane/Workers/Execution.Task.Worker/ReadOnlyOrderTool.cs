@@ -4,7 +4,7 @@ using WionAgent.BuildingBlocks.Domain;
 using WionAgent.Runtime.Abstractions;
 using WionAgent.Runtime.Abstractions.Execution;
 
-namespace WionAgent.Tool.Worker;
+namespace WionAgent.Execution.TaskWorker;
 
 public sealed class ReadOnlyOrderTool(
     [FromKeyedServices("wionagent:tool")] IExecutionPolicy policy, IRunJsonArtifacts artifacts) : IToolInvoker

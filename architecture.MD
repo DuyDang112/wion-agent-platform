@@ -4,7 +4,8 @@
 - [v2.1 architecture, package boundaries, ERDs and sequence diagrams](docs/V2.1.md)
 - [v2.0 foundation system architecture and execution mechanics](docs/WIONAGENT.md#2-architecture-and-data-model)
 
-Current branch is a development candidate. The new identity host, model
-provider ownership and MCP registry overlay the existing shared worker
-architecture. Do not interpret historical v2.0 validation as certification
-of this candidate.
+The v2.3 candidate hosts the existing workflow, activity and tool pools in a
+single Execution.Task.Worker application. Execution.Agent.Worker retains agent
+execution and DurableDispatch.Worker independently delivers durable commands.
+The [Task Worker deployment guide](src/ExecutionPlane/Workers/Execution.Task.Worker/README.md)
+describes the pool credentials and resource limits.

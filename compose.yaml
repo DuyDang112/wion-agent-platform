@@ -80,15 +80,22 @@ services:
       WION_WORKFLOW_TOKEN: "${WION_WORKFLOW_TOKEN:-local-workflow-token-change-me-01}"
       WION_OPERATOR_TOKEN: "${WION_OPERATOR_TOKEN:-local-operator-token-change-me-01}"
       WION_DISPATCH_TOKEN: "${WION_DISPATCH_TOKEN:-local-dispatch-token-change-me-01}"
-  workflow-worker:
+  task-worker:
     <<: *worker
     build:
       context: .
-      target: workflow
-    image: wionagent/workflow-v21:local
+      target: task
+    image: wionagent/task-v23:local
     environment:
       <<: *worker-env
+      WION_TASK_POOLS: "workflow,activity,tool"
       WION_WORKFLOW_TOKEN: "${WION_WORKFLOW_TOKEN:-local-workflow-token-change-me-01}"
+      WION_ACTIVITY_TOKEN: "${WION_ACTIVITY_TOKEN:-local-activity-token-change-me-01}"
+      WION_TOOL_TOKEN: "${WION_TOOL_TOKEN:-local-tool-token-change-me-01}"
+      WION_CONNECTOR_BASE_URL: "${WION_CONNECTOR_BASE_URL:-http://connector-demo:8080}"
+      WION_ALLOW_LOCAL_HTTP: "${WION_ALLOW_LOCAL_HTTP:-true}"
+      WION_ENABLE_MUTATIONS: "${WION_ENABLE_MUTATIONS:-false}"
+      WION_CONNECTOR_TOKEN: "${WION_CONNECTOR_TOKEN:-}"
   durable-dispatch-worker:
     <<: *worker
     build:
@@ -103,7 +110,7 @@ services:
     build:
       context: .
       target: agent
-    image: wionagent/agent-v21:local
+    image: wionagent/agent-v23:local
     environment:
       <<: *worker-env
       WION_AGENT_TOKEN: "${WION_AGENT_TOKEN:-local-agent-token-change-me-01}"
@@ -116,19 +123,6 @@ services:
       WION_ALLOW_LOCAL_HTTP: "${WION_ALLOW_LOCAL_HTTP:-true}"
       WION_CONNECTOR_TOKEN: "${WION_CONNECTOR_TOKEN:-}"
       WION_MOCK_FAULT: "${WION_MOCK_FAULT:-}"
-  tool-worker:
-    <<: *worker
-    build:
-      context: .
-      target: tool
-    image: wionagent/tool-v21:local
-    environment:
-      <<: *worker-env
-      WION_TOOL_TOKEN: "${WION_TOOL_TOKEN:-local-tool-token-change-me-01}"
-      WION_CONNECTOR_BASE_URL: "${WION_CONNECTOR_BASE_URL:-http://connector-demo:8080}"
-      WION_ALLOW_LOCAL_HTTP: "${WION_ALLOW_LOCAL_HTTP:-true}"
-      WION_ENABLE_MUTATIONS: "${WION_ENABLE_MUTATIONS:-false}"
-      WION_CONNECTOR_TOKEN: "${WION_CONNECTOR_TOKEN:-}"
   connector-demo:
     build:
       context: .
@@ -137,15 +131,6 @@ services:
     environment:
       ASPNETCORE_URLS: "http://0.0.0.0:8080"
     restart: on-failure
-  activity-worker:
-    <<: *worker
-    build:
-      context: .
-      target: activity
-    image: wionagent/activity-v21:local
-    environment:
-      <<: *worker-env
-      WION_ACTIVITY_TOKEN: "${WION_ACTIVITY_TOKEN:-local-activity-token-change-me-01}"
   control-plane-api:
     <<: *worker
     build:

@@ -20,7 +20,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: worker
-          image: registry.example.invalid/wionagent/agent:v2.0
+          image: registry.example.invalid/wionagent/agent:v2.3-candidate
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

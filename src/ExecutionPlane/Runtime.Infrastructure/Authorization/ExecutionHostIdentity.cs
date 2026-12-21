@@ -15,8 +15,16 @@ public sealed class ExecutionHostIdentity(ExecutionEnvironment identity)
 
     public async Task<ProjectScope[]> DiscoverAsync(NpgsqlDataSource db, CancellationToken ct)
     {
-        if (Dedicated) return [Identity.Scope];
         if (ShardIndex >= ShardCount) throw new InvalidOperationException("Invalid shard index.");
+        if (Dedicated)
+        {
+            await using var scoped = await Db.OpenAsync(db, Identity.Scope, ct);
+            await using var check = Db.Command(scoped, null, Identity.Scope, Guid.Empty, """
+                SELECT EXISTS(SELECT 1 FROM execution.worker_credentials w JOIN execution.projects p USING(org,project)
+                    WHERE org=@org AND project=@project AND pool=@pool AND token_hash=@hash AND enabled AND active)
+                """, ("pool", Identity.Pool), ("hash", ExecutionEnvironment.HashToken(Identity.Token)));
+            return (bool)(await check.ExecuteScalarAsync(ct))! ? [Identity.Scope] : [];
+        }
         await using var c = await db.OpenConnectionAsync(ct);
         await using var cmd = new NpgsqlCommand("SELECT org,project FROM execution.discover_projects(@pool,@hash,@count,@index)", c);
         cmd.Parameters.AddWithValue("pool", Identity.Pool);

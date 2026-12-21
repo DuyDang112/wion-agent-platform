@@ -28,39 +28,25 @@ COPY deploy/console/static-headers.conf /etc/nginx/static-headers.conf
 COPY --from=control-web-build /source/dist/control-plane-web/ /usr/share/nginx/html/console/
 
 FROM build AS platform-build
-RUN dotnet publish src/ExecutionPlane/Workers/Workflow.Worker -c Release --no-restore -m:1 -o /out/workflow \
- && dotnet publish src/ExecutionPlane/Workers/Agent.Worker -c Release --no-restore -m:1 -o /out/agent \
- && dotnet publish src/ExecutionPlane/Workers/Tool.Worker -c Release --no-restore -m:1 -o /out/tool \
- && dotnet publish src/ExecutionPlane/Workers/Activity.Worker -c Release --no-restore -m:1 -o /out/activity \
+RUN dotnet publish src/ExecutionPlane/Workers/Execution.Task.Worker -c Release --no-restore -m:1 -o /out/task \
+ && dotnet publish src/ExecutionPlane/Workers/Execution.Agent.Worker -c Release --no-restore -m:1 -o /out/agent \
  && dotnet publish src/ControlPlane/ControlPlane.Api -c Release --no-restore -m:1 -o /out/control \
  && dotnet publish src/ExecutionPlane/Workers/DurableDispatch.Worker -c Release --no-restore -m:1 -o /out/dispatch \
  && dotnet publish src/ControlPlane/ControlPlane.Bootstrap -c Release --no-restore -m:1 -o /out/bootstrap \
  && dotnet publish examples/OrderConnector.Api -c Release --no-restore -m:1 -o /out/connector \
  && dotnet publish src/IdentityPlane/Identity.Api -c Release --no-restore -m:1 -o /out/identity
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS workflow
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS task
 WORKDIR /app
-COPY --from=platform-build /out/workflow .
+COPY --from=platform-build /out/task .
 USER $APP_UID
-ENTRYPOINT ["dotnet","WionAgent.Workflow.Worker.dll"]
+ENTRYPOINT ["dotnet","WionAgent.Execution.Task.Worker.dll"]
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS agent
 WORKDIR /app
 COPY --from=platform-build /out/agent .
 USER $APP_UID
-ENTRYPOINT ["dotnet","WionAgent.Agent.Worker.dll"]
-
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS tool
-WORKDIR /app
-COPY --from=platform-build /out/tool .
-USER $APP_UID
-ENTRYPOINT ["dotnet","WionAgent.Tool.Worker.dll"]
-
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS activity
-WORKDIR /app
-COPY --from=platform-build /out/activity .
-USER $APP_UID
-ENTRYPOINT ["dotnet","WionAgent.Activity.Worker.dll"]
+ENTRYPOINT ["dotnet","WionAgent.Execution.Agent.Worker.dll"]
 
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS control

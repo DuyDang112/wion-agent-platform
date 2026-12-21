@@ -3,7 +3,10 @@
 agent-worker.example.yaml is a **template**, not a one-command production
 deployment. Use a private registry digest, precreated namespace/Secret and
 approved certs, resources, service identity and NetworkPolicy. Repeat for each
-pool and shard using the corresponding image and pool token. Configure API
+shard. For the consolidated Task Worker, use the same template with a distinct
+name and labels, the task image, `WION_TASK_POOLS` and the tokens for each
+enabled pool. Keep the mutation-enabled tool deployment separate when process
+isolation is required. See the [Task Worker pool settings](../../src/ExecutionPlane/Workers/Execution.Task.Worker/README.md). Configure API
 separately behind HTTPS/OIDC ingress. Never attach Compose dev Temporal SQLite
 or local DB credentials to production.
 

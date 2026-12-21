@@ -5,7 +5,7 @@ using WionAgent.Runtime.Abstractions.Dynamic;
 using WionAgent.Runtime.Infrastructure.Dynamic;
 using WionAgent.Runtime.Temporal;
 
-namespace WionAgent.Agent.Worker;
+namespace WionAgent.Execution.Agent.Worker;
 
 public sealed class DynamicAgentActivities(IServiceScopeFactory scopes)
 {

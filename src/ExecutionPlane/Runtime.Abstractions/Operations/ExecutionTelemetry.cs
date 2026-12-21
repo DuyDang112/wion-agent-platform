@@ -21,6 +21,22 @@ public static class ExecutionTelemetry
     private static readonly long[] ElapsedTicks = new long[EventNames.Length];
     private static int assignments;
     private static long lastCycle;
+    private static System.Collections.Concurrent.ConcurrentDictionary<string, WorkerPool>? workerPools;
+
+    public static void ConfigureWorkerPools(IEnumerable<string> pools)
+    {
+        var configured = pools.ToDictionary(pool => pool, _ => new WorkerPool(0, 0), StringComparer.Ordinal);
+        if (configured.Count == 0 || configured.Keys.Any(pool => pool is not ("agent" or "workflow" or "activity" or "tool")))
+            throw new InvalidOperationException("Invalid worker pools.");
+        workerPools = new(configured, StringComparer.Ordinal);
+    }
+
+    public static void ReportWorkerPool(string pool, int count, bool ready)
+    {
+        if (workerPools is not { } configured || !configured.ContainsKey(pool))
+            throw new InvalidOperationException("Unknown worker pool.");
+        configured[pool] = new(count, ready ? Stopwatch.GetTimestamp() : 0);
+    }
 
     public static void Record(string name, long startTimestamp = 0)
     {
@@ -46,8 +62,9 @@ public static class ExecutionTelemetry
     {
         get
         {
-            long last = Interlocked.Read(ref lastCycle);
-            return last != 0 && Stopwatch.GetElapsedTime(last) < TimeSpan.FromSeconds(90);
+            return workerPools is { } configured
+                ? configured.Values.All(pool => IsRecent(pool.LastReady))
+                : IsRecent(Interlocked.Read(ref lastCycle));
         }
     }
 
@@ -61,10 +78,26 @@ public static class ExecutionTelemetry
         for (int i = 0; i < EventNames.Length; i++)
             sb.Append("wionagent_operation_seconds_total{operation=\"").Append(EventNames[i]).Append("\"} ")
                 .Append(TimeSpan.FromTicks(Interlocked.Read(ref ElapsedTicks[i])).TotalSeconds.ToString("R", CultureInfo.InvariantCulture)).Append('\n');
-        sb.Append("# TYPE wionagent_worker_assignments gauge\nwionagent_worker_assignments ").Append(Volatile.Read(ref assignments)).Append('\n');
+        var pools = workerPools?.ToArray();
+        sb.Append("# TYPE wionagent_worker_assignments gauge\nwionagent_worker_assignments ")
+            .Append(pools?.Sum(pool => pool.Value.Assignments) ?? Volatile.Read(ref assignments)).Append('\n');
         sb.Append("# TYPE wionagent_worker_ready gauge\nwionagent_worker_ready ").Append(Ready ? 1 : 0).Append('\n');
+        if (pools is not null)
+        {
+            sb.Append("# TYPE wionagent_worker_pool_assignments gauge\n# TYPE wionagent_worker_pool_ready gauge\n");
+            foreach (var (name, pool) in pools.OrderBy(pool => pool.Key, StringComparer.Ordinal))
+            {
+                sb.Append("wionagent_worker_pool_assignments{pool=\"").Append(name).Append("\"} ").Append(pool.Assignments).Append('\n');
+                sb.Append("wionagent_worker_pool_ready{pool=\"").Append(name).Append("\"} ").Append(IsRecent(pool.LastReady) ? 1 : 0).Append('\n');
+            }
+        }
         return sb.ToString();
     }
+
+    private static bool IsRecent(long timestamp) =>
+        timestamp != 0 && Stopwatch.GetElapsedTime(timestamp) < TimeSpan.FromSeconds(90);
+
+    private readonly record struct WorkerPool(int Assignments, long LastReady);
 }
 
 public sealed class WorkerTopologyException() : Exception("Worker topology or template mismatch.");

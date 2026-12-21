@@ -7,7 +7,7 @@ using WionAgent.Runtime.Infrastructure.Dynamic;
 using WionAgent.Runtime.Temporal;
 using WionAgent.Workflow.Definitions;
 
-namespace WionAgent.Workflow.Worker;
+namespace WionAgent.Execution.TaskWorker;
 
 public sealed class DynamicControlActivities(IServiceScopeFactory scopes)
 {

@@ -8,7 +8,7 @@ namespace WionAgent.Execution.E2E.Tests.Infrastructure;
 
 public sealed partial class ExecutionFixture : IAsyncLifetime
 {
-    private static readonly string[] Pools = ["Workflow", "Activity", "Tool", "Agent", "DurableDispatch"];
+    private static readonly string[] DedicatedWorkers = ["Workflow", "Activity", "Tool", "Agent", "DurableDispatch"];
     private readonly Dictionary<string, WorkerProcess> _workers = new(StringComparer.Ordinal);
     private readonly string _root = LocateRoot();
     private readonly string _configuration = new DirectoryInfo(AppContext.BaseDirectory).Parent!.Name;
@@ -62,7 +62,7 @@ public sealed partial class ExecutionFixture : IAsyncLifetime
         Function = await PublishAsync(Tenant, Definitions.Read("order-agent-function"), timeout.Token);
         Conversation = await PublishAsync(Tenant, Definitions.Read("order-agent-conversation"), timeout.Token);
         await StartConnectorAsync();
-        foreach (var pool in Pools) Start(pool);
+        foreach (var pool in DedicatedWorkers) Start(pool);
     }
 
     internal async Task<TestTenant> NewTenantAsync(CancellationToken ct = default)
@@ -79,11 +79,13 @@ public sealed partial class ExecutionFixture : IAsyncLifetime
     internal Task<Guid> PublishAsync(TestTenant tenant, WorkflowDefinition definition, CancellationToken ct = default) =>
         new DefinitionPublisher(_admin).PublishAsync(tenant.Scope, definition, Definitions.Capabilities(), "mock", ct);
 
-    internal void Start(string pool, string? fault = null, bool mutations = true)
+    internal void Start(string pool, string? fault = null, bool mutations = true, int? probePort = null,
+        int? taskProjectSlots = null)
     {
         if (_workers.ContainsKey(pool)) throw new InvalidOperationException("Worker already running.");
         var host = pool == "DurableDispatchReplica" ? "DurableDispatch" : pool;
         var key = host == "DurableDispatch" ? "dispatch" : host.ToLowerInvariant();
+        var task = host is "Task" or "Workflow" or "Activity" or "Tool";
         var env = new Dictionary<string, string>
         {
             ["WION_CONNECTION"] = Required("WION_TEST_CONNECTION"),
@@ -92,17 +94,23 @@ public sealed partial class ExecutionFixture : IAsyncLifetime
             ["WION_PROJECT_ID"] = Tenant.Scope.ProjectId.ToString(),
             ["WION_ARTIFACT_KEY_ID"] = "e2e",
             ["WION_ARTIFACT_KEY_BASE64"] = Convert.ToBase64String(Tenant.Key),
-            ["WION_" + key.ToUpperInvariant() + "_TOKEN"] = Tenant.Tokens[key],
             ["TEMPORAL_ADDRESS"] = Required("WION_TEST_TEMPORAL_ADDRESS"),
             ["TEMPORAL_NAMESPACE"] = Environment.GetEnvironmentVariable("WION_TEST_TEMPORAL_NAMESPACE") ?? "default"
         };
-        if (pool is "Tool" or "Agent")
+        var logicalPools = host == "Task" ? new[] { "workflow", "activity", "tool" } : [key];
+        foreach (var logicalPool in logicalPools)
+            env["WION_" + logicalPool.ToUpperInvariant() + "_TOKEN"] = Tenant.Tokens[logicalPool];
+        if (task) env["WION_TASK_POOLS"] = string.Join(",", logicalPools);
+        if (probePort is { } port) env["WION_WORKER_PROBE_PORT"] = port.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (taskProjectSlots is { } slots) env["WION_TASK_PROJECT_SLOTS"] = slots.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (pool is "Task" or "Tool" or "Agent")
         {
             env["WION_CONNECTOR_BASE_URL"] = _connectorOrigin!;
             env["WION_ALLOW_LOCAL_HTTP"] = "true";
             env["WION_ENABLE_MUTATIONS"] = mutations ? "true" : "false";
         }
-        _workers.Add(pool, new WorkerProcess(_root, host, _configuration, env, fault));
+        var application = task ? "Execution.Task" : host == "Agent" ? "Execution.Agent" : host;
+        _workers.Add(pool, new WorkerProcess(_root, application, _configuration, env, fault));
     }
 
     internal async Task StopAsync(string pool)

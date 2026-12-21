@@ -5,7 +5,7 @@ using WionAgent.Runtime.Abstractions.Execution;
 using WionAgent.Runtime.Infrastructure;
 using WionAgent.Runtime.MAF;
 
-namespace WionAgent.Agent.Worker;
+namespace WionAgent.Execution.Agent.Worker;
 
 /// <summary>Activity-scoped authorization. A provider cannot substitute a route or use a different org's key.</summary>
 public sealed class ProviderRouter(MockModelProvider mock, OpenAiChatProvider openai, OpenAiProviderOptions options,

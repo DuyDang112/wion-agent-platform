@@ -11,21 +11,44 @@ public static class PostgreSqlRegistration
 {
     public static IServiceCollection AddPostgreSqlExecutionStore(this IServiceCollection services, string connectionString, string pool)
     {
-        ProductionConfiguration.ValidateDatabase(connectionString);
         ProductionConfiguration.ValidateHost(pool);
+        services.AddSingleton(_ => new ExecutionHostIdentity(ExecutionEnvironment.Load(pool)));
+        return AddExecutionServices(services, connectionString, pool != "operator", (_, sp) =>
+            sp.GetRequiredService<ExecutionHostIdentity>());
+    }
+
+    public static IServiceCollection AddPostgreSqlTaskWorkerStore(this IServiceCollection services,
+        string connectionString, IReadOnlyList<string> pools)
+    {
+        foreach (var pool in pools)
+        {
+            if (pool is not ("workflow" or "activity" or "tool"))
+                throw new InvalidOperationException("Invalid Task Worker pool.");
+            ProductionConfiguration.ValidateHost(pool);
+            services.AddKeyedSingleton(pool, (_, _) => new ExecutionHostIdentity(ExecutionEnvironment.Load(pool)));
+        }
+        return AddExecutionServices(services, connectionString, true, (selection, sp) =>
+            sp.GetRequiredKeyedService<ExecutionHostIdentity>(
+                selection.Pool ?? throw new InvalidOperationException("Activity pool not bound.")));
+    }
+
+    private static IServiceCollection AddExecutionServices(IServiceCollection services, string connectionString, bool worker,
+        Func<ProjectScopeSelection, IServiceProvider, ExecutionHostIdentity> resolveIdentity)
+    {
+        ProductionConfiguration.ValidateDatabase(connectionString);
         var config = new NpgsqlConnectionStringBuilder(connectionString);
         if (config.NoResetOnClose || config.Multiplexing) throw new InvalidOperationException("Scoped connections require reset and no multiplexing.");
         services.AddSingleton(_ => NpgsqlDataSource.Create(config.ConnectionString));
-        if (pool != "operator") services.AddHostedService<WorkerOperationsProbe>();
-        services.AddSingleton(_ => new ExecutionHostIdentity(ExecutionEnvironment.Load(pool)));
+        if (worker) services.AddHostedService<WorkerOperationsProbe>();
         services.AddScoped<ProjectScopeSelection>();
         services.AddScoped(sp =>
         {
-            var host = sp.GetRequiredService<ExecutionHostIdentity>();
-            var scope = sp.GetRequiredService<ProjectScopeSelection>().Scope
+            var selection = sp.GetRequiredService<ProjectScopeSelection>();
+            var host = resolveIdentity(selection, sp);
+            var scope = selection.Scope
                 ?? (host.Dedicated ? host.Identity.Scope : throw new InvalidOperationException("Project scope not bound."));
-            if (host.Dedicated && scope != host.Identity.Scope)
-                throw new InvalidOperationException("Dedicated host cannot bind a different project.");
+            if (selection.Pool is { } pool && pool != host.Identity.Pool || host.Dedicated && scope != host.Identity.Scope)
+                throw new InvalidOperationException("Execution identity does not match scope binding.");
             return host.Identity with { Scope = scope };
         });
         services.AddSingleton(_ => ArtifactCrypto.Load());

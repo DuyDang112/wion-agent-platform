@@ -1,4 +1,4 @@
-# WionAgent Platform — System documentation
+# WionAgent Platform — v2.0 system documentation
 
 > **v2.1 preview overlay:** Read [V2.1](V2.1.md) first for organization provider credentials, per-agent models, MCP registry, IdentityPlane, migration 005 and new validation status. The remaining sections document the v2.0 foundation; historical validation only applies to v2.0. Conflicts are superseded by the v2.1 overlay.
 
@@ -20,6 +20,10 @@ production rollout. It is not a certification or a throughput guarantee.
 - [11. Testing and validation](#11-testing-and-validation)
 - [12. Operations and production readiness](#12-operations-and-production-readiness)
 - [13. Engineering decisions and roadmap](#13-engineering-decisions-and-roadmap)
+
+The v2.3 fleet uses [Execution.Task.Worker](../src/ExecutionPlane/Workers/Execution.Task.Worker/README.md)
+for the workflow, activity and tool pools. The layout below describes the
+historical v2.0 deployment from before worker consolidation.
 
 ## 1. Scope and system principles
 

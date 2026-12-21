@@ -5,7 +5,7 @@ using WionAgent.Runtime.Infrastructure.Dynamic;
 using WionAgent.Runtime.Temporal;
 using WionAgent.Workflow.Definitions;
 
-namespace WionAgent.Activity.Worker;
+namespace WionAgent.Execution.TaskWorker;
 
 internal sealed class BusinessActivityExecutor(IServiceProvider services, IRunJsonArtifacts artifacts)
 {

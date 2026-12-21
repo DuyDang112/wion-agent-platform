@@ -4,7 +4,7 @@ using WionAgent.BuildingBlocks.Domain;
 using WionAgent.Runtime.Abstractions;
 using WionAgent.Runtime.Abstractions.Execution;
 using WionAgent.Runtime.MAF;
-namespace WionAgent.Agent.Worker;
+namespace WionAgent.Execution.Agent.Worker;
 
 /// <summary>Deterministic offline provider. It simulates a metered dispatch, not actual LLM reasoning or charges.</summary>
 public sealed class MockModelProvider(IRunJsonArtifacts artifacts) : IModelProviderClient

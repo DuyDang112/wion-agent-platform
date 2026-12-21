@@ -67,16 +67,17 @@ public sealed class ConnectorTests(ExecutionFixture fixture)
     [E2EFact]
     public async Task KillToolWorkerAfterRemoteReceiptNeverResendsMutation()
     {
+        var before = await fixture.MutationStatsAsync("ORD-DELAY");
         var start = await fixture.AdmitAsync(fixture.Mutation, 0, """{"orderId":"ORD-DELAY"}""");
         var gate = await fixture.PendingApprovalAsync(start.RunId);
         Assert.True((await fixture.Tenant.Approvals.DecideAsync(start.RunId, gate.NodeId, Guid.NewGuid(), "approve", default)).IsSuccess);
-        await fixture.EventuallyAsync(async () => (await fixture.MutationStatsAsync("ORD-DELAY")).Records == 1 ? "recorded" : null);
+        await fixture.EventuallyAsync(async () => (await fixture.MutationStatsAsync("ORD-DELAY")).Records == before.Records + 1 ? "recorded" : null);
         await fixture.StopAsync("Tool");
         fixture.Start("Tool", mutations: false);
         try
         {
             Assert.Equal("needs_reconciliation", (await fixture.TerminalAsync(start.RunId)).Status);
-            Assert.Equal((1, 1), await fixture.MutationStatsAsync("ORD-DELAY"));
+            Assert.Equal((before.Calls + 1, before.Records + 1), await fixture.MutationStatsAsync("ORD-DELAY"));
         }
         finally { await fixture.StopAsync("Tool"); fixture.Start("Tool"); }
     }

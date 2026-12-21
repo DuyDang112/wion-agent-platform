@@ -7,10 +7,8 @@
     <ProjectReference Include="../../modules/Business.OrderManagement/WionAgent.Business.OrderManagement.csproj" />
     <ProjectReference Include="../../src/Workflow/Workflow.Serialization/WionAgent.Workflow.Serialization.csproj" />
     <ProjectReference Include="../../src/ExecutionPlane/Runtime.Infrastructure/WionAgent.Runtime.Infrastructure.csproj" />
-    <ProjectReference Include="../../src/ExecutionPlane/Workers/Workflow.Worker/WionAgent.Workflow.Worker.csproj" ReferenceOutputAssembly="false" />
-    <ProjectReference Include="../../src/ExecutionPlane/Workers/Activity.Worker/WionAgent.Activity.Worker.csproj" ReferenceOutputAssembly="false" />
-    <ProjectReference Include="../../src/ExecutionPlane/Workers/Agent.Worker/WionAgent.Agent.Worker.csproj" ReferenceOutputAssembly="false" />
-    <ProjectReference Include="../../src/ExecutionPlane/Workers/Tool.Worker/WionAgent.Tool.Worker.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/ExecutionPlane/Workers/Execution.Task.Worker/WionAgent.Execution.Task.Worker.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/ExecutionPlane/Workers/Execution.Agent.Worker/WionAgent.Execution.Agent.Worker.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../../src/ExecutionPlane/Workers/DurableDispatch.Worker/WionAgent.DurableDispatch.Worker.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../../src/ControlPlane/ControlPlane.Api/WionAgent.ControlPlane.Api.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../../examples/OrderConnector.Api/WionAgent.Examples.OrderConnector.Api.csproj" ReferenceOutputAssembly="false" />

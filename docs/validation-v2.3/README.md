@@ -62,3 +62,27 @@ The uncertain receipt at step `record` has capability version
 The separate pending-ledger run has two `UnknownOutcome` calls with accounting
 `pending`. The two UTC December 2026 reservations are 0.00768 USD each with
 zero usage settled. Both pin price version `60000000-0000-4000-8000-000000000001`.
+
+## Phase 1 — worker consolidation
+
+The four v2.2 execution applications were replaced by Execution.Agent.Worker and
+Execution.Task.Worker. The Task Worker runs workflow, activity and tool
+registrations with separate pollers, credential selection and slot budgets.
+DurableDispatch.Worker remains independently deployed. Temporal workflow types,
+activity names, queue identities and all six SQL migrations were preserved.
+
+| Check | Observed result |
+| --- | --- |
+| Locked restore and Release build | Passed across 23 projects. Zero build warnings and errors. |
+| Unit tests | 59 workflow and 17 runtime tests passed. |
+| Full regression suite | 93 passed on a fresh isolated execution database and Temporal namespace. Zero failures or skips. |
+| Focused cohosted-pool rerun | Both cases passed. Revoking the tool grant removed its assignment and left workflow/activity ready. With both configured tool slots handling delayed effects, an approval completed. Killing the Task Worker then produced two unknown receipts with exactly two downstream effects and sends. |
+| Exact v2.2 history replay | Four in-memory replays passed using the current interpreter and the existing isolated Temporal server. Pending approval prefix (53 events), completed approval (83), uncertain mutation (41), pending model ledger (38). |
+| Coordinated replacement on populated v2.2 stores | Started two synthetic runs on v2.2 and waited at approval. Stopped old execution workers and started the new images. The same two histories resumed through native Signal and Update respectively, used two model calls each, and retained the same manifest digest `37fc502d5b35b5d0f4d6a2c4e02b628d3de8dc8357320acfdca24edac7668155`. Duplicate approval submissions left one workflow start per run. |
+| Demo regressions | All three local-auth demos, OpenIddict protocol smoke, and protected ERP MCP smoke passed with the new execution images. The Task Worker probe reported HTTP 200 and 11 assigned projects in each logical pool after the demos. |
+
+Local Compose image IDs were
+`sha256:6cc5d25342847892c0453e80a94d3097b8543a8bc4e9ee79bbde7cd33b4b0af3` (agent)
+and `sha256:416baf2efb65026252d5119bbc236d4a98d4c14eaaae4b9f33da10234fcf2ee2` (task).
+Production rollout guidance uses a coordinated drain. The controlled approval
+trial verifies the specified old-history cases on synthetic data.

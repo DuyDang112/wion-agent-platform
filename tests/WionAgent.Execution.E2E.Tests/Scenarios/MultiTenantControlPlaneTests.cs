@@ -10,7 +10,7 @@ namespace WionAgent.Execution.E2E.Tests.Scenarios;
 public sealed class MultiTenantControlPlaneTests(ExecutionFixture fixture)
 {
     [E2EFact]
-    public async Task OneApiAndFiveSharedWorkersServeTwoOrganizationsWithSameProjectAndRunIds()
+    public async Task OneApiAndThreeSharedWorkersServeTwoOrganizationsWithSameProjectAndRunIds()
     {
         await using var platform = await fixture.StartSharedPlatformAsync();
         var api = platform.Api;

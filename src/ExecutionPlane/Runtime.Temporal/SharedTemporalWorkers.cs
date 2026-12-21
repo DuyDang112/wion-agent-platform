@@ -1,67 +1,107 @@
 using Microsoft.Extensions.DependencyInjection;
-using WionAgent.Runtime.Abstractions.Operations;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Temporalio.Client;
 using Temporalio.Worker;
 using WionAgent.BuildingBlocks.Domain;
+using WionAgent.Runtime.Abstractions.Operations;
 
 namespace WionAgent.Runtime.Temporal;
 
-/// <summary>All assignments share one host and Temporal client; per-project queues retain existing history identities.</summary>
+public sealed record TemporalWorkerGroup(
+    string Pool,
+    Func<CancellationToken, Task<ProjectScope[]>> Discover,
+    Func<ProjectScope, TemporalWorkerOptions> Options,
+    int MaxProjects = 64);
+
+/// <summary>Each logical pool reconciles its assignments using one Temporal client for the host.</summary>
 public static class SharedTemporalWorkers
 {
-    public static async Task RunAsync(IHost host, Func<CancellationToken, Task<ProjectScope[]>> discover, Func<ProjectScope, TemporalWorkerOptions> options)
+    public static async Task RunAsync(IHost host, params TemporalWorkerGroup[] groups)
     {
+        ExecutionTelemetry.ConfigureWorkerPools(groups.Select(group => group.Pool));
         await host.StartAsync();
         var stop = host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping;
-        var logger = host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("SharedTemporalWorkers");
-        var active = new Dictionary<ProjectScope, (CancellationTokenSource Stop, Task Task)>();
+        var logger = host.Services.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(SharedTemporalWorkers));
         try
         {
             var client = await TemporalHost.ConnectAsync();
+            await Task.WhenAll(groups.Select(group => ReconcileAsync(client, group, logger, stop)));
+        }
+        finally
+        {
+            await host.StopAsync();
+        }
+    }
+
+    private static async Task ReconcileAsync(TemporalClient client, TemporalWorkerGroup group, ILogger logger, CancellationToken stop)
+    {
+        var active = new Dictionary<ProjectScope, Poller>();
+        try
+        {
             while (!stop.IsCancellationRequested)
             {
                 try
                 {
-                    var assignments = (await discover(stop)).ToHashSet();
-                    foreach (var project in active.Keys.Where(p => !assignments.Contains(p) || active[p].Task.IsCompleted).ToArray())
+                    var projects = (await group.Discover(stop)).ToHashSet();
+                    if (projects.Count > group.MaxProjects)
+                        throw new WorkerTopologyException();
+
+                    var failed = active.Values.Any(poller => poller.Work.IsCompleted);
+                    var removed = active.Keys.Where(project => !projects.Contains(project) || active[project].Work.IsCompleted).ToArray();
+                    if (removed.Length > 0)
+                        ExecutionTelemetry.ReportWorkerPool(group.Pool, active.Count - removed.Length, ready: false);
+                    await Task.WhenAll(removed.Select(project => StopAsync(active[project], group.Pool, logger)).ToArray());
+                    foreach (var project in removed) active.Remove(project);
+
+                    foreach (var project in projects.Where(project => !active.ContainsKey(project)))
                     {
-                        var worker = active[project];
-                        await worker.Stop.CancelAsync();
-                        try { await worker.Task; }
-                        catch (Exception ex) when (!stop.IsCancellationRequested) { logger.LogWarning("Project poller ended: {Type}", ex.GetType().Name); }
-                        finally { worker.Stop.Dispose(); active.Remove(project); }
+                        var options = group.Options(project);
+                        var cancellation = CancellationTokenSource.CreateLinkedTokenSource(stop);
+                        active.Add(project, new(cancellation, RunWorkerAsync(client, options, cancellation.Token)));
                     }
-                    foreach (var project in assignments.Where(p => !active.ContainsKey(p)))
-                    {
-                        var local = CancellationTokenSource.CreateLinkedTokenSource(stop);
-                        active.Add(project, (local, RunWorkerAsync(client, options(project), local.Token)));
-                    }
-                    ExecutionTelemetry.CycleSucceeded(active.Count);
+
+                    var running = active.Values.Count(poller => !poller.Work.IsCompleted);
+                    ExecutionTelemetry.ReportWorkerPool(group.Pool, running, !failed && running > 0 && running == active.Count);
                 }
-                catch (OperationCanceledException) when (stop.IsCancellationRequested) { break; }
-                catch (WorkerTopologyException) { ExecutionTelemetry.CycleFailed(); throw; }
-                catch (Exception ex) { ExecutionTelemetry.CycleFailed(); ExecutionTelemetry.Record("assignment_error"); logger.LogWarning("Assignment cycle deferred: {Type}", ex.GetType().Name); }
+                catch (OperationCanceledException) when (stop.IsCancellationRequested)
+                {
+                    break;
+                }
+                catch (Exception error)
+                {
+                    ExecutionTelemetry.ReportWorkerPool(group.Pool, 0, ready: false);
+                    ExecutionTelemetry.Record("assignment_error");
+                    logger.LogWarning("Assignment cycle failed for {Pool}: {Type}", group.Pool, error.GetType().Name);
+                    await Task.WhenAll(active.Values.Select(poller => StopAsync(poller, group.Pool, logger)));
+                    active.Clear();
+                }
                 await Task.Delay(TimeSpan.FromSeconds(2), stop);
             }
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
         finally
         {
-            foreach (var worker in active.Values) await worker.Stop.CancelAsync();
-            try { await Task.WhenAll(active.Values.Select(w => w.Task)); }
-            catch (Exception ex) { logger.LogWarning("Poller shutdown: {Type}", ex.GetType().Name); }
-            finally { foreach (var worker in active.Values) worker.Stop.Dispose(); }
-            await host.StopAsync();
+            ExecutionTelemetry.ReportWorkerPool(group.Pool, 0, ready: false);
+            await Task.WhenAll(active.Values.Select(poller => StopAsync(poller, group.Pool, logger)));
         }
+    }
+
+    private static async Task StopAsync(Poller poller, string pool, ILogger logger)
+    {
+        using var cancellation = poller.Stop;
+        try { await cancellation.CancelAsync(); }
+        catch (AggregateException error) { logger.LogWarning("Poller cancellation for {Pool}: {Type}", pool, error.GetType().Name); }
+        try { await poller.Work; }
+        catch (Exception error) { logger.LogWarning("Poller ended for {Pool}: {Type}", pool, error.GetType().Name); }
     }
 
     private static async Task RunWorkerAsync(TemporalClient client, TemporalWorkerOptions options, CancellationToken ct)
     {
         using var worker = new TemporalWorker(client, options);
-        Console.WriteLine($"Worker polling {options.TaskQueue}");
         try { await worker.ExecuteAsync(ct); }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
     }
+
+    private sealed record Poller(CancellationTokenSource Stop, Task Work);
 }

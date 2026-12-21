@@ -31,7 +31,7 @@ services:
       WION_MCP_ENDPOINTS: "http://connector-demo:8080/mcp;http://erp-demo:8080/mcp"
       WION_MCP_TOKEN_ENDPOINTS: "http://identity-api:8080/connect/token"
       WION_MCP_CLIENT_CREDENTIAL_ROUTES: "http://erp-demo:8080/mcp|http://identity-api:8080/connect/token"
-  tool-worker:
+  task-worker:
     environment:
       WION_MCP_ENDPOINTS: "http://connector-demo:8080/mcp;http://erp-demo:8080/mcp"
       WION_MCP_TOKEN_ENDPOINTS: "http://identity-api:8080/connect/token"

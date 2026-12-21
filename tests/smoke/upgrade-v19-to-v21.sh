@@ -101,8 +101,8 @@ psql -Atc "SELECT count(*) FROM execution.organization_model_access"
 psql -Atc "SELECT count(*) FROM execution.project_model_access"
 psql -Atc "SELECT kind,month,reserved_usd,spent_usd FROM execution.monthly_budgets ORDER BY kind,month"
 dotnet src/ControlPlane/ControlPlane.Bootstrap/bin/Debug/net10.0/WionAgent.ControlPlane.Bootstrap.dll
-for name in Workflow Activity Agent Tool DurableDispatch; do
-  port=18181; case "$name" in Activity) port=18182;; Agent) port=18183;; Tool) port=18184;; DurableDispatch) port=18185;; esac
+for name in Execution.Task Execution.Agent DurableDispatch; do
+  port=18181; case "$name" in Execution.Agent) port=18183;; DurableDispatch) port=18185;; esac
   WION_WORKER_PROBE_PORT="$port" dotnet "src/ExecutionPlane/Workers/$name.Worker/bin/Debug/net10.0/WionAgent.$name.Worker.dll" >"$d/new-$name.log" 2>&1 &
 done
 # API production guard: local+non-TLS fails before serving.
@@ -115,7 +115,7 @@ grep -q 'Production requires verified database TLS' "$d/guard.log"
 echo 'Production guard denied insecure local configuration.'
 ASPNETCORE_URLS="$WION_API_URL" dotnet src/ControlPlane/ControlPlane.Api/bin/Debug/net10.0/WionAgent.ControlPlane.Api.dll >"$d/new-api.log" 2>&1 &
 for i in $(seq 1 30); do curl -fsS "$WION_API_URL/readyz" >/dev/null 2>&1 && break; sleep 1; done
-for port in 18181 18182 18183 18184 18185; do
+for port in 18181 18183 18185; do
   for i in $(seq 1 15); do curl -fsS "http://127.0.0.1:$port/readyz" >/dev/null 2>&1 && break; sleep 1; done
   curl -fsS "http://127.0.0.1:$port/readyz"
   curl -fsS "http://127.0.0.1:$port/metrics" | grep -q 'wionagent_worker_ready 1'

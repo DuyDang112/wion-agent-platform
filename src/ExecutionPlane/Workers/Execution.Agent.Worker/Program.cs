@@ -2,7 +2,7 @@ using Npgsql;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Temporalio.Worker;
-using WionAgent.Agent.Worker;
+using WionAgent.Execution.Agent.Worker;
 using WionAgent.Runtime.Abstractions.Execution;
 using WionAgent.Runtime.MAF;
 using WionAgent.Runtime.Infrastructure;
@@ -32,6 +32,7 @@ using var host = builder.Build();
 _ = host.Services.GetRequiredService<ProviderCredentialVault>();
 var dynamicActivities = new DynamicAgentActivities(host.Services.GetRequiredService<IServiceScopeFactory>());
 var identity = host.Services.GetRequiredService<ExecutionHostIdentity>();
-await SharedTemporalWorkers.RunAsync(host, ct => identity.DiscoverAsync(host.Services.GetRequiredService<NpgsqlDataSource>(), ct),
+var db = host.Services.GetRequiredService<NpgsqlDataSource>();
+await SharedTemporalWorkers.RunAsync(host, new TemporalWorkerGroup("agent", ct => identity.DiscoverAsync(db, ct),
     project => new TemporalWorkerOptions(DefaultExecutionProfile.Queue(project, DefaultExecutionProfile.AgentQueue))
-    { MaxConcurrentActivities = 4, GracefulShutdownTimeout = TimeSpan.FromSeconds(30) }.AddActivity(dynamicActivities.ExecuteAsync));
+    { MaxConcurrentActivities = 4, GracefulShutdownTimeout = TimeSpan.FromSeconds(30) }.AddActivity(dynamicActivities.ExecuteAsync)));

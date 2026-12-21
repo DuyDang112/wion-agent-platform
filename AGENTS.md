@@ -18,6 +18,7 @@
 - Preserve immutable published versions and audit. Optimistic draft revision plus explicit pinned agent drafts and atomic publish.
 
 - Shared worker fleet discovers assigned projects; preserve exact queue/workflow identities. Do not introduce per-project host or Npgsql pools.
+- Execution.Task.Worker binds each attempt to the verified workflow, activity or tool pool before resolving that pool's credential. Keep separate slot budgets and readiness per logical pool.
 - Project policy locks precede run locks, budget transactions keep org then project order. Never rewrite immutable model prices or reset pending holds.
 
 

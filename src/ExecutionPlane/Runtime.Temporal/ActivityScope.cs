@@ -17,9 +17,27 @@ public static class ActivityScope
     {
         var context = ActivityExecutionContext.Current;
         var info = context.Info;
+        var route = DynamicExecution.Route(activity switch
+        {
+            DynamicExecution.PlanActivity => "plan",
+            DynamicExecution.AgentActivity => "agent",
+            DynamicExecution.ToolActivity => "tool",
+            DynamicExecution.BusinessActivity => "activity",
+            DynamicExecution.SwitchActivity => "switch",
+            DynamicExecution.GraphActivity => "parallel",
+            DynamicExecution.ApprovalActivity or DynamicExecution.ApprovalResolveActivity => "approval",
+            DynamicExecution.FinishActivity => "end",
+            _ => throw new InvalidOperationException("Unregistered activity route.")
+        });
+        var activityId = DynamicExecution.ActivityId(scope.StepKey);
         if (!DynamicExecution.IsScope(scope) || info.WorkflowId != DefaultExecutionProfile.WorkflowId(scope.Project, scope.RunId)
+            || info.Attempt < 1 || string.IsNullOrWhiteSpace(info.WorkflowRunId)
             || info.WorkflowType != DynamicExecution.WorkflowType || info.ActivityType != activity
-            || info.WorkflowNamespace != TemporalHost.Namespace)
+            || info.WorkflowNamespace != TemporalHost.Namespace
+            || info.TaskQueue != DefaultExecutionProfile.Queue(scope.Project, route.Queue)
+            || !(activity == DynamicExecution.ApprovalResolveActivity
+                ? IsApprovalResolveId(info.ActivityId, activityId)
+                : info.ActivityId == activityId))
             throw new ApplicationFailureException("Activity binding denied.", nonRetryable: true);
         var bound = scope with { AttemptNo = info.Attempt };
         using var done = new CancellationTokenSource();
@@ -27,7 +45,7 @@ public static class ActivityScope
         try
         {
             await using var services = factory.CreateAsyncScope();
-            services.ServiceProvider.GetRequiredService<ProjectScopeSelection>().Bind(scope.Project);
+            services.ServiceProvider.GetRequiredService<ProjectScopeSelection>().Bind(scope.Project, route.Pool);
             var auth = services.ServiceProvider.GetRequiredService<IRunActivityAuthorizer>();
             var binding = await auth.BindAsync(new ActivityBinding(bound, info.WorkflowNamespace!, info.WorkflowId!, info.WorkflowRunId!,
                 info.ActivityId, info.ActivityType, info.TaskQueue, activity == DynamicExecution.FinishActivity), context.CancellationToken);
@@ -65,6 +83,15 @@ public static class ActivityScope
             try { await pulse; }
             catch (OperationCanceledException) when (done.IsCancellationRequested) { }
         }
+    }
+
+    private static bool IsApprovalResolveId(string actual, string id)
+    {
+        var prefix = id + ":resolve:";
+        return actual.StartsWith(prefix, StringComparison.Ordinal)
+            && int.TryParse(actual.AsSpan(prefix.Length), System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out int sequence)
+            && sequence is >= 1 and <= 32;
     }
 
     private static async Task HeartbeatAsync(ActivityExecutionContext context, CancellationToken ct)

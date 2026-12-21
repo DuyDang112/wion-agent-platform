@@ -36,10 +36,9 @@ Keep these tests behind the same isolated real-infrastructure fixture; never poi
 ControlPlane*Tests use the real API in a separate process with non-owner publisher/runtime connections. Swagger, RBAC, cross-tenant, CAS, publish/revoke, admission/approval and settlement are exercised via HTTP.
 
 MultiTenantControlPlaneTests provisions shared worker credential templates
-in a fresh disposable database, starts one API and five shared worker processes,
+in a fresh disposable database, starts one API and three shared worker processes,
 then provisions new projects through HTTP. Use a fresh test database for this
-suite (template credentials are random per fixture and bounded). The dedicated
-local compatibility flag is only used by older dedicated regression scenarios.
+suite (template credentials are random per fixture and bounded). The dedicated local profile runs the same worker binaries with selected pools for independent crash tests.
 
 See docs/WIONAGENT.md for v2.0 model-entitlement tests and v1.9-to-v2.0 upgrade smoke.
 

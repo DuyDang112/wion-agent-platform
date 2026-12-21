@@ -26,14 +26,17 @@ public sealed partial class ExecutionFixture
         try
         {
             if (workers)
-                foreach (var host in Pools)
+                foreach (var (host, pools) in new (string, string[])[]
                 {
-                    var pool = host == "DurableDispatch" ? "dispatch" : host.ToLowerInvariant();
+                    ("Execution.Task", ["workflow", "activity", "tool"]),
+                    ("Execution.Agent", ["agent"]),
+                    ("DurableDispatch", ["dispatch"])
+                })
+                {
                     var env = new Dictionary<string, string>
                     {
                         ["WION_CONNECTION"] = Required("WION_TEST_CONNECTION"),
                         ["WION_WORKER_MODE"] = "shared",
-                        ["WION_" + pool.ToUpperInvariant() + "_TOKEN"] = _sharedTokens[pool],
                         ["WION_ARTIFACT_KEY_ID"] = "e2e",
                         ["WION_CREDENTIAL_KEY_ID"] = "test-provider",
                         ["WION_CREDENTIAL_KEY_BASE64"] = Convert.ToBase64String(System.Security.Cryptography.SHA256.HashData(Tenant.Key)),
@@ -45,6 +48,8 @@ public sealed partial class ExecutionFixture
                         ["WION_CONNECTOR_BASE_URL"] = _connectorOrigin!,
                         ["WION_ALLOW_LOCAL_HTTP"] = "true"
                     };
+                    foreach (var pool in pools)
+                        env["WION_" + pool.ToUpperInvariant() + "_TOKEN"] = _sharedTokens[pool];
                     processes.Add(new WorkerProcess(_root, host, _configuration, env, null));
                 }
             return new SharedPlatformHarness(api, processes);

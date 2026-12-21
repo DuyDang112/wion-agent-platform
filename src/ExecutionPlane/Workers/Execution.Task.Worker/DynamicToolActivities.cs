@@ -6,7 +6,7 @@ using WionAgent.Runtime.Infrastructure.Dynamic;
 using WionAgent.Runtime.Infrastructure;
 using WionAgent.Runtime.Temporal;
 
-namespace WionAgent.Tool.Worker;
+namespace WionAgent.Execution.TaskWorker;
 
 public sealed class DynamicToolActivities(IServiceScopeFactory scopes)
 {

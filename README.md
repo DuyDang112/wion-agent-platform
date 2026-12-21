@@ -1,4 +1,4 @@
-# WionAgent Platform v2.2 candidate
+# WionAgent Platform v2.3 development candidate
 
 See the [MCP and OpenIddict lifecycle guide](docs/V2.2.md) and
 [v2.2 release validation](docs/validation-v2.2/README.md). The v2.1 guide
@@ -7,7 +7,10 @@ documents the preview baseline.
 Multi-tenant agent/workflow infrastructure · .NET 10 · MAF · Temporal ·
 PostgreSQL · ASP.NET Core + Swagger · OpenIddict (new identity host).
 
-The release gate is tracked in the [v2.2 validation report](docs/validation-v2.2/README.md).
+The execution fleet consists of [Execution.Agent.Worker](src/ExecutionPlane/Workers/Execution.Agent.Worker/README.md),
+[Execution.Task.Worker](src/ExecutionPlane/Workers/Execution.Task.Worker/README.md) and the independent
+Durable Dispatch Worker. Existing Temporal queue and workflow identities are preserved.
+See the [refactor validation report](docs/validation-v2.3/README.md).
 
 - [v2.1 changes, rules, ERD, flows and how to test](docs/V2.1.md)
 - [Complete v2.0 baseline system manual, amended by v2.1](docs/WIONAGENT.md)
