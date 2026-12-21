@@ -1,0 +1,28 @@
+# Run as a release gate before bootstrap and platform workloads.
+# Pre-provision the database and roles. The Secret belongs only to this Job.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: wionagent-database-migrations
+  namespace: wionagent
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 150
+  template:
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: migrations
+          image: registry.example.invalid/wionagent/database-migrations:v2.3-candidate
+          args: [migrate, --database, wionagent]
+          env:
+            - name: WION_MIGRATION_CONNECTION
+              valueFrom:
+                secretKeyRef: {name: wionagent-migrations, key: connection}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}

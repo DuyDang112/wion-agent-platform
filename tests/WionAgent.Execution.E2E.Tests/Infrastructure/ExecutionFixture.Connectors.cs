@@ -16,18 +16,28 @@ public sealed partial class ExecutionFixture
     private WorkerProcess? _connector;
     private HttpClient? _connectorClient;
     private string? _connectorOrigin;
+    private string? _connectorDatabase;
+    private NpgsqlDataSource? _connectorAdmin;
     internal string RegistryMcpEndpoint => _connectorOrigin + "/mcp";
     internal const string TaskConnectorToken = "synthetic-connector-test-only-token";
     internal Guid HttpLookup { get; private set; }
     internal Guid McpLookup { get; private set; }
     internal Guid Mutation { get; private set; }
 
-    private async Task StartConnectorAsync()
+    private async Task StartConnectorAsync(CancellationToken ct)
     {
-        await using (var connection = await _admin.OpenConnectionAsync())
+        // The connector's business effects belong in a separate disposable database.
+        var database = "wion_e2e_connector_" + Guid.NewGuid().ToString("N");
+        await using (var connection = await _admin.OpenConnectionAsync(ct))
+        await using (var create = new NpgsqlCommand($"CREATE DATABASE {database}", connection))
+            await create.ExecuteNonQueryAsync(ct);
+        _connectorDatabase = database;
+        var admin = new NpgsqlConnectionStringBuilder(Required("WION_TEST_ADMIN_CONNECTION")) { Database = database };
+        _connectorAdmin = NpgsqlDataSource.Create(admin.ConnectionString);
+        await using (var connection = await _connectorAdmin.OpenConnectionAsync(ct))
         await using (var setup = new NpgsqlCommand(await File.ReadAllTextAsync(
-            Path.Combine(_root, "examples/OrderConnector.Api/task-demo.sql")), connection))
-            await setup.ExecuteNonQueryAsync();
+            Path.Combine(_root, "examples/OrderConnector.Api/task-demo.sql"), ct), connection))
+            await setup.ExecuteNonQueryAsync(ct);
         var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
         var port = ((IPEndPoint)listener.LocalEndpoint).Port;
@@ -39,7 +49,8 @@ public sealed partial class ExecutionFixture
         {
             ["ASPNETCORE_URLS"] = _connectorOrigin,
             ["WION_DEMO_TASK_TOKEN"] = TaskConnectorToken,
-            ["WION_DEMO_TASK_DB"] = Required("WION_TEST_CONNECTION")
+            ["WION_DEMO_TASK_DB"] = new NpgsqlConnectionStringBuilder(Required("WION_TEST_CONNECTION"))
+                { Database = database }.ConnectionString
         });
         _connectorClient = new HttpClient { BaseAddress = new Uri(_connectorOrigin), Timeout = TimeSpan.FromSeconds(3) };
         await EventuallyAsync(async () =>
@@ -49,9 +60,23 @@ public sealed partial class ExecutionFixture
         }, 15);
     }
 
+    private async Task StopConnectorAsync()
+    {
+        if (_connector is not null) await _connector.DisposeAsync();
+        _connectorClient?.Dispose();
+        if (_connectorAdmin is not null) await _connectorAdmin.DisposeAsync();
+        if (_connectorDatabase is { } database)
+        {
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            await using var connection = await _admin.OpenConnectionAsync(deadline.Token);
+            await using var drop = new NpgsqlCommand($"DROP DATABASE {database}", connection);
+            await drop.ExecuteNonQueryAsync(deadline.Token);
+        }
+    }
+
     internal async Task<(long Records, long Receives)> TaskReviewStatsAsync(string order)
     {
-        await using var connection = await _admin.OpenConnectionAsync();
+        await using var connection = await _connectorAdmin!.OpenConnectionAsync();
         await using var query = new NpgsqlCommand("""
             SELECT count(*),coalesce(sum(receives),0) FROM synthetic_connector.reviews
             WHERE org=@org AND project=@project AND order_id=@order

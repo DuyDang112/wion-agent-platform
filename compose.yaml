@@ -38,11 +38,9 @@ services:
       POSTGRES_USER: wion
       POSTGRES_PASSWORD: wion-local-only
     volumes:
-      - ./deploy/postgres:/docker-entrypoint-initdb.d:ro
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
-      # Check schema, not just the temporary init server.
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U wion -d wionagent && psql -U wion -d wionagent -Atc \"select to_regclass('execution.platform_model_catalog') is not null and to_regclass('execution.organization_model_providers') is not null and to_regclass('execution.task_permissions') is not null\" | grep -qx t"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U wion -d wionagent"]
       interval: 3s
       timeout: 5s
       retries: 30
@@ -61,14 +59,39 @@ services:
       interval: 5s
       timeout: 5s
       retries: 30
+  postgres-roles:
+    image: postgres:17.4
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: wion-local-only
+      WION_RUNTIME_PASSWORD: wion-runtime-local
+      WION_CONTROL_PASSWORD: wion-control-local
+    volumes:
+      - ./deploy/postgres/provisioning/local-roles.sql:/provision/local-roles.sql:ro
+    command: ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-h", "postgres", "-U", "wion", "-d", "wionagent", "-f", "/provision/local-roles.sql"]
+    restart: "no"
+  database-migrations:
+    build:
+      context: .
+      target: database-migrations
+    image: wionagent/database-migrations:local
+    depends_on:
+      postgres-roles:
+        condition: service_completed_successfully
+    environment:
+      WION_MIGRATION_CONNECTION: "Host=postgres;Database=wionagent;Username=wion;Password=wion-local-only"
+    command: ["migrate", "--database", "wionagent"]
+    restart: "no"
   bootstrap:
     build:
       context: .
       target: bootstrap
     image: wionagent/bootstrap-v21:local
     depends_on:
-      postgres:
-        condition: service_healthy
+      database-migrations:
+        condition: service_completed_successfully
     environment:
       <<: *worker-env
       WION_BOOTSTRAP_LOCAL_MEMBERS: "${WION_BOOTSTRAP_LOCAL_MEMBERS:-true}"

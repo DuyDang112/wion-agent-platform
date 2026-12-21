@@ -29,19 +29,7 @@ public sealed partial class ExecutionFixture : IAsyncLifetime
         _admin = NpgsqlDataSource.Create(Required("WION_TEST_ADMIN_CONNECTION"));
         _db = NpgsqlDataSource.Create(Required("WION_TEST_CONNECTION"));
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-        if (Environment.GetEnvironmentVariable("WION_TEST_INITIALIZE") == "true")
-        {
-            // Never initialize a nonempty execution schema. Disposable database only.
-            await using var c = await _admin.OpenConnectionAsync(timeout.Token);
-            await using (var check = new NpgsqlCommand("SELECT to_regnamespace('execution') IS NULL", c))
-                if ((bool)(await check.ExecuteScalarAsync(timeout.Token))! != true)
-                    throw new InvalidOperationException("WION_TEST_INITIALIZE expects an empty execution schema.");
-            foreach (var file in Directory.GetFiles(Path.Combine(_root, "deploy/postgres"), "*.sql").Order(StringComparer.Ordinal))
-            {
-                await using var cmd = new NpgsqlCommand(await File.ReadAllTextAsync(file, timeout.Token), c);
-                await cmd.ExecuteNonQueryAsync(timeout.Token);
-            }
-        }
+        await VerifyOrMigrateAsync(timeout.Token);
 
         Tenant = await NewTenantAsync(timeout.Token);
         Sequential = await PublishAsync(Tenant, Definitions.Read("refund-dynamic"), timeout.Token);
@@ -61,7 +49,7 @@ public sealed partial class ExecutionFixture : IAsyncLifetime
         McpCollaboration = await PublishAsync(Tenant, Definitions.Read("order-agent-mcp-collaboration"), timeout.Token);
         Function = await PublishAsync(Tenant, Definitions.Read("order-agent-function"), timeout.Token);
         Conversation = await PublishAsync(Tenant, Definitions.Read("order-agent-conversation"), timeout.Token);
-        await StartConnectorAsync();
+        await StartConnectorAsync(timeout.Token);
         foreach (var pool in DedicatedWorkers) Start(pool);
     }
 
@@ -130,8 +118,7 @@ public sealed partial class ExecutionFixture : IAsyncLifetime
     public async Task DisposeAsync()
     {
         foreach (var pool in _workers.Keys.ToArray()) await StopAsync(pool);
-        if (_connector is not null) await _connector.DisposeAsync();
-        _connectorClient?.Dispose();
+        await StopConnectorAsync();
         Tenant?.Dispose();
         if (_db is not null) await _db.DisposeAsync();
         if (_admin is not null) await _admin.DisposeAsync();

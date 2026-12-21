@@ -1,5 +1,6 @@
 using System.Globalization;
 using Npgsql;
+using WionAgent.Persistence.PostgreSql;
 using WionAgent.Runtime.Infrastructure;
 
 var environment = ExecutionEnvironment.Load("operator");
@@ -10,6 +11,7 @@ var tokens = new[] { "agent", "tool", "workflow", "operator", "dispatch", "activ
         ?? throw new InvalidOperationException($"Missing {pool} credential."));
 using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(2));
 await using var admin = NpgsqlDataSource.Create(connection);
+await PlatformSchema.RequireAsync(admin, deadline.Token);
 decimal Amount(string key, decimal fallback) => Environment.GetEnvironmentVariable(key) is { } value
     ? decimal.Parse(value, CultureInfo.InvariantCulture) : fallback;
 await DemoPublisher.SetupAsync(admin, environment.Scope, tokens,

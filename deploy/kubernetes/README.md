@@ -30,3 +30,11 @@ Temporal retry, activity fences and billing reconciliation remain authoritative.
 
 See [operations and production readiness](../../docs/WIONAGENT.md#12-operations-and-production-readiness). The YAML was syntax checked; no Kubernetes
 cluster was available to apply or benchmark it.
+
+Run the [platform migration Job](database-migrations.example.yaml) with the
+reviewed migration image after role provisioning. Gate bootstrap and all
+platform workload rollouts on successful Job completion. For existing volumes,
+run the explicit verify and adoption commands from the
+[database runbook](../postgres/README.md) during the maintenance window. The
+Secret holding the schema-owner connection belongs to that deployment step.
+Worker and API probes read the platform history with their scoped roles.

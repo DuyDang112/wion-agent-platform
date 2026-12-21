@@ -38,7 +38,11 @@ public static class PostgreSqlRegistration
     {
         ProductionConfiguration.ValidateDatabase(connectionString);
         services.AddSingleton(_ => ScopedPostgresConnection.CreateDataSource(connectionString));
-        if (worker) services.AddHostedService<WorkerOperationsProbe>();
+        if (worker)
+        {
+            services.AddHostedService<WorkerSchemaStartup>();
+            services.AddHostedService<WorkerOperationsProbe>();
+        }
         services.AddScoped<ProjectScopeSelection>();
         services.AddScoped(sp =>
         {

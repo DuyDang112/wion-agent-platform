@@ -88,3 +88,12 @@ WORKDIR /app
 COPY --from=erp-build /out/erp .
 USER $APP_UID
 ENTRYPOINT ["dotnet","WionAgent.Examples.ERP.McpServer.Api.dll"]
+
+FROM build AS database-migrations-build
+RUN dotnet publish src/Persistence/Database.Migrations -c Release --no-restore -m:1 -o /out/database-migrations
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS database-migrations
+WORKDIR /app
+COPY --from=database-migrations-build /out/database-migrations .
+USER $APP_UID
+ENTRYPOINT ["dotnet","WionAgent.Database.Migrations.dll"]

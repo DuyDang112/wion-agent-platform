@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
+using WionAgent.Persistence.PostgreSql;
 
 namespace WionAgent.Database.Migrations;
 
@@ -23,7 +24,8 @@ internal sealed class MigrationRunner(NpgsqlConnection connection)
 
         // Every forward migration must add its reviewed post-migration contract to this list.
         SchemaContract[] contracts = [SchemaContractVerifier.Baseline];
-        if (migrations.Length != contracts.Length || context.Database.HasPendingModelChanges())
+        if (migrations.Length != contracts.Length || Id(migrations[0]) != PlatformSchema.BaselineMigration
+            || context.Database.HasPendingModelChanges())
             throw new MigrationRejectedException("The migration chain, EF model and reviewed schema contracts disagree.");
 
         await ExecuteAsync(transaction, """

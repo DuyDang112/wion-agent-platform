@@ -200,3 +200,24 @@ The first focused run exposed that EF's runtime type-mapping lookup cannot
 initialize on a standalone canonical model. The projections now read the
 explicit relational store types from the canonical configuration. The full
 focused set passed on the next run.
+
+## P5 deployment and fixture
+
+The new Compose chain started PostgreSQL and role provisioning, completed the
+migration job, then completed bootstrap. The Execution-only profile launched
+the Agent Worker, Task Worker and Durable Dispatch with HTTP 200 readiness
+and no Control Plane API container. Eight targeted fixture cases then passed
+against a fresh migrated database and a separate Temporal namespace. This
+included direct admission and workflow completion without starting the API.
+A second fixture invocation passed using managed verification against the
+same database. Connector effect data now lives in its own disposable test
+database so platform schema verification can reject unexpected schemas.
+
+The earlier Compose demo provided an existing 001–008 volume. After admission
+stopped and the synthetic runs drained, the regular migration job returned
+exit 1 and Compose blocked bootstrap. Explicit verification and adoption
+then passed. The 50 platform table digests were unchanged, with SHA-256
+`3876aa7b15ee7364a39dc52b467ebc9cd06a79b9e777e64770bb59c763bc9383`.
+The PostgreSQL and Temporal named volumes retained their original identities.
+The new migration job and bootstrap exited 0 during restart on those volumes,
+and all three replacement execution probes returned HTTP 200 again.

@@ -14,6 +14,7 @@ internal static class ControlPlaneRegistration
         if (ProductionConfiguration.Enabled && (config["WION_AUTH_MODE"] != "oidc" || config.GetValue<bool>("WION_LEGACY_PROJECT_ROUTES")))
             throw new InvalidOperationException("Production API requires OIDC and scoped routes.");
         services.AddSingleton(_ => new ControlConnectionPool(connection));
+        services.AddHostedService<ControlSchemaStartup>();
         services.AddScoped(sp => new ControlDatabase(sp.GetRequiredService<ControlConnectionPool>(),
             sp.GetRequiredService<ProjectScopeSelection>().Scope ?? throw new InvalidOperationException("Project scope not bound.")));
         services.AddScoped<OrganizationService>();

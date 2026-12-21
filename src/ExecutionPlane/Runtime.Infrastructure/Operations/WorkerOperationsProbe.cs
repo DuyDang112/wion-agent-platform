@@ -1,12 +1,14 @@
 using System.Net;
 using System.Text;
 using Microsoft.Extensions.Hosting;
+using Npgsql;
+using WionAgent.Persistence.PostgreSql;
 using WionAgent.Runtime.Abstractions.Operations;
 
 namespace WionAgent.Runtime.Infrastructure;
 
 /// <summary>Optional internal-only endpoint. Network policy must restrict monitoring ingress.</summary>
-internal sealed class WorkerOperationsProbe : BackgroundService
+internal sealed class WorkerOperationsProbe(NpgsqlDataSource source) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -29,7 +31,7 @@ internal sealed class WorkerOperationsProbe : BackgroundService
                 var (status, content) = path switch
                 {
                     "/healthz" => (200, "ok\n"),
-                    "/readyz" when ExecutionTelemetry.Ready => (200, "ready\n"),
+                    "/readyz" when ExecutionTelemetry.Ready && await PlatformSchema.IsCompatibleAsync(source, stoppingToken) => (200, "ready\n"),
                     "/readyz" => (503, "not ready\n"),
                     "/metrics" => (200, ExecutionTelemetry.Prometheus()),
                     _ => (404, "not found\n")
