@@ -10,11 +10,21 @@ public sealed record TaskSpec(string Semantics)
     public const string RuleV1 = "rule-v1";
     public const string HttpHandler = "task.http.v1";
     public const string RuleHandler = "task.rule.v1";
+    public const string DecisionV1 = "decision-v1";
+    public const string TransformV1 = "transform-v1";
+    public const string ValidationV1 = "validation-v1";
+    public const string DecisionHandler = "task.decision.v1";
+    public const string TransformHandler = "task.transform.v1";
+    public const string ValidationHandler = "task.validation.v1";
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public HttpTaskSpec? Http { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public RuleTaskSpec? Rule { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DecisionTaskSpec? Decision { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ProjectionTaskSpec? Projection { get; init; }
 }
 
 public sealed record TaskFieldCopy(string Target, string Field);
@@ -25,6 +35,13 @@ public sealed record HttpTaskSpec(Guid ConnectionVersionId, Guid OperationVersio
     TaskFieldCopy[] PathParameters, TaskFieldCopy[] QueryParameters, TaskFieldCopy[] BodyFields);
 
 public sealed record RuleTaskSpec(TaskExpression Expression, TaskFieldCopy[] CopyFields, TaskLiteral[] OnTrue, TaskLiteral[] OnFalse);
+
+public sealed record TaskDecisionRow(TaskExpression Expression, TaskLiteral[] Values);
+
+public sealed record DecisionTaskSpec(TaskFieldCopy[] CopyFields, TaskDecisionRow[] Rows,
+    TaskLiteral[]? Default, bool FailOnNoMatch);
+
+public sealed record ProjectionTaskSpec(TaskFieldCopy[] CopyFields, TaskLiteral[] Literals);
 
 public sealed record TaskExpression
 {

@@ -19,7 +19,9 @@ public static class TaskCompiler
         var hasHttp = source.ConnectionRef is not null || source.OperationRef is not null ||
             source.PathParameters is not null || source.QueryParameters is not null || source.BodyFields is not null;
         var hasRule = source.Expression is not null || source.CopyFields is not null || source.OnTrue is not null || source.OnFalse is not null;
-        if (document.Kind == "mcp" && !hasHttp && !hasRule && registeredMcp is { Mcp: not null, ReadOnly: true } &&
+        var hasDecision = source.HitPolicy is not null || source.Rows is not null || source.Default is not null || source.FailOnNoMatch is not null;
+        var hasProjection = source.Literals is not null;
+        if (document.Kind == "mcp" && !hasHttp && !hasRule && !hasDecision && !hasProjection && registeredMcp is { Mcp: not null, ReadOnly: true } &&
             McpToolBinding.IsHandler(registeredMcp.HandlerKey) && registeredMcp.Reference == source.ToolRef &&
             document.Reference == registeredMcp.Reference && document.InputSchema == registeredMcp.InputSchema &&
             document.OutputSchema == registeredMcp.OutputSchema && approvedOperation is null)
@@ -35,7 +37,7 @@ public static class TaskCompiler
             InputSchema = document.InputSchema,
             OutputSchema = document.OutputSchema
         };
-        if (document.Kind == "rule" && !hasHttp && source.ToolRef is null &&
+        if (document.Kind == "rule" && !hasHttp && !hasDecision && !hasProjection && source.ToolRef is null &&
             approvedOperation is null && registeredMcp is null && source.Expression is not null &&
             source.OnTrue is not null && source.OnFalse is not null)
         {
@@ -50,7 +52,13 @@ public static class TaskCompiler
                 TaskSpec = new(TaskSpec.RuleV1) { Rule = NormalizeRule(rule) }
             };
         }
-        else if (document.Kind == "http" && !hasRule && source.ToolRef is null && registeredMcp is null &&
+        else if (document.Kind is "decision" or "transform" or "validation" &&
+            !hasHttp && source.ToolRef is null && approvedOperation is null && registeredMcp is null &&
+            source.Expression is null && source.OnTrue is null && source.OnFalse is null)
+        {
+            capability = CompilePureProgram(document, capability, hasDecision, hasProjection);
+        }
+        else if (document.Kind == "http" && !hasRule && !hasDecision && !hasProjection && source.ToolRef is null && registeredMcp is null &&
             approvedOperation is { ConnectionVersionId: var connection, Operation: { } operation } && connection != Guid.Empty &&
             ValidReference(source.ConnectionRef) && source.ConnectionRef == approvedOperation.ConnectionRef &&
             ValidReference(source.OperationRef) && source.OperationRef == operation.Reference)
@@ -103,8 +111,12 @@ public static class TaskCompiler
         if (capability.Mcp is not null || capability.Instruction is not null || capability.AgentProfile is not null ||
             capability.ModelVersionId is not null)
             return null;
+        var spec = capability.TaskSpec;
+        var payloads = (spec.Rule is null ? 0 : 1) + (spec.Http is null ? 0 : 1) +
+            (spec.Decision is null ? 0 : 1) + (spec.Projection is null ? 0 : 1);
+        if (payloads != 1) return null;
 
-        TaskKind? kind = capability.TaskSpec switch
+        TaskKind? kind = spec switch
         {
             { Semantics: TaskSpec.RuleV1, Http: null, Rule: { } rule }
                 when capability is { Kind: "activity", HandlerKey: TaskSpec.RuleHandler, ReadOnly: true } &&
@@ -112,6 +124,18 @@ public static class TaskCompiler
                 ValidCopies(rule.CopyFields) && Ordered(rule.OnTrue.Select(v => v.Target)) &&
                 Ordered(rule.OnFalse.Select(v => v.Target)) &&
                 DefinitionContent.Encode(rule) == DefinitionContent.Encode(NormalizeRule(rule)) => TaskKind.Rule,
+            { Semantics: TaskSpec.DecisionV1, Decision: { } decision }
+                when capability is { Kind: "activity", HandlerKey: TaskSpec.DecisionHandler, ReadOnly: true } &&
+                RuleTaskRules.IsValid(decision, capability.InputSchema, capability.OutputSchema) && ValidCopies(decision.CopyFields) &&
+                decision.Rows.All(row => Ordered(row.Values.Select(v => v.Target))) &&
+                (decision.Default is null || Ordered(decision.Default.Select(v => v.Target))) &&
+                DefinitionContent.Encode(decision) == DefinitionContent.Encode(NormalizeDecision(decision)) => TaskKind.Decision,
+            { Semantics: TaskSpec.TransformV1, Projection: { } transform }
+                when capability is { Kind: "activity", HandlerKey: TaskSpec.TransformHandler, ReadOnly: true } &&
+                ValidProjection(capability, transform, validation: false) => TaskKind.Transform,
+            { Semantics: TaskSpec.ValidationV1, Projection: { } validation }
+                when capability is { Kind: "activity", HandlerKey: TaskSpec.ValidationHandler, ReadOnly: true } &&
+                ValidProjection(capability, validation, validation: true) => TaskKind.Validation,
             { Semantics: TaskSpec.HttpV1, Rule: null, Http: { } http }
                 when capability is { Kind: "tool", HandlerKey: TaskSpec.HttpHandler } &&
                 http.ConnectionVersionId != Guid.Empty && http.OperationVersionId != Guid.Empty &&
@@ -125,6 +149,39 @@ public static class TaskCompiler
         return kind is not null && Encoding.UTF8.GetByteCount(DefinitionContent.Encode(capability.TaskSpec)) <= 16_384
             ? kind : null;
     }
+
+    private static CapabilityDefinition CompilePureProgram(TaskDefinition document, CapabilityDefinition capability,
+        bool hasDecision, bool hasProjection)
+    {
+        var source = document.Spec;
+        var copies = Map(source.CopyFields);
+        if (document.Kind == "decision" && !hasProjection && source.HitPolicy == "FIRST" &&
+            source.Rows is { Length: >= 1 and <= 32 } && source.Rows.All(row => row?.Values is not null))
+        {
+            var decision = new DecisionTaskSpec(copies,
+                source.Rows.Select(row => new TaskDecisionRow(row.Expression, Literals(row.Values))).ToArray(),
+                source.Default is null ? null : Literals(source.Default), source.FailOnNoMatch == true);
+            if (RuleTaskRules.IsValid(decision, document.InputSchema, document.OutputSchema))
+                return capability with { Kind = "activity", HandlerKey = TaskSpec.DecisionHandler,
+                    TaskSpec = new(TaskSpec.DecisionV1) { Decision = NormalizeDecision(decision) } };
+        }
+        if (document.Kind is "validation" or "transform" && !hasDecision)
+        {
+            bool validation = document.Kind == "validation";
+            var projection = new ProjectionTaskSpec(copies, source.Literals is null ? [] : Literals(source.Literals));
+            if (RuleTaskRules.IsValid(projection, document.InputSchema, document.OutputSchema, validation))
+                return capability with { Kind = "activity",
+                    HandlerKey = validation ? TaskSpec.ValidationHandler : TaskSpec.TransformHandler,
+                    TaskSpec = new(validation ? TaskSpec.ValidationV1 : TaskSpec.TransformV1)
+                    { Projection = NormalizeProjection(projection) } };
+        }
+        throw new DefinitionException("Invalid deterministic task program or output binding.");
+    }
+
+    private static bool ValidProjection(CapabilityDefinition capability, ProjectionTaskSpec projection, bool validation) =>
+        RuleTaskRules.IsValid(projection, capability.InputSchema, capability.OutputSchema, validation) &&
+        ValidCopies(projection.CopyFields) && Ordered(projection.Literals.Select(v => v.Target)) &&
+        DefinitionContent.Encode(projection) == DefinitionContent.Encode(NormalizeProjection(projection));
 
     private static TaskFieldCopy[] Map(Dictionary<string, string>? map) => map is null ? [] :
         map.OrderBy(field => field.Key, StringComparer.Ordinal).Select(field => new TaskFieldCopy(field.Key, field.Value)).ToArray();
@@ -148,6 +205,16 @@ public static class TaskCompiler
     };
 
     private static TaskLiteral NormalizeLiteral(TaskLiteral literal) => literal with { Value = NormalizeValue(literal.Value) };
+
+    private static ProjectionTaskSpec NormalizeProjection(ProjectionTaskSpec projection) =>
+        projection with { Literals = projection.Literals.Select(NormalizeLiteral).ToArray() };
+
+    private static DecisionTaskSpec NormalizeDecision(DecisionTaskSpec decision) => decision with
+    {
+        Rows = decision.Rows.Select(row => new TaskDecisionRow(NormalizeExpression(row.Expression),
+            row.Values.Select(NormalizeLiteral).ToArray())).ToArray(),
+        Default = decision.Default?.Select(NormalizeLiteral).ToArray()
+    };
 
     private static JsonElement NormalizeValue(JsonElement value)
     {

@@ -21,10 +21,17 @@ internal static class TaskWorkerComposition
         var required = new List<TaskKind>();
         if (pools.Contains("activity"))
         {
-            required.Add(TaskKind.Custom);
-            new OrderManagementModule().ConfigureServices(services);
+            required.AddRange([TaskKind.Custom, TaskKind.Rule, TaskKind.Decision, TaskKind.Transform, TaskKind.Validation]);
+            var legacy = Environment.GetEnvironmentVariable("WION_ENABLE_LEGACY_ORDER_MODULE");
+            if (legacy == "true" || legacy is null && !ProductionConfiguration.Enabled)
+                new OrderManagementModule().ConfigureServices(services);
             services.AddScoped<BusinessActivityExecutor>();
             executors.Add((TaskKind.Custom, typeof(BusinessActivityExecutor)));
+            services.AddScoped<DeterministicTaskExecutor>();
+            executors.Add((TaskKind.Rule, typeof(DeterministicTaskExecutor)));
+            executors.Add((TaskKind.Decision, typeof(DeterministicTaskExecutor)));
+            executors.Add((TaskKind.Transform, typeof(DeterministicTaskExecutor)));
+            executors.Add((TaskKind.Validation, typeof(DeterministicTaskExecutor)));
         }
         if (pools.Contains("tool"))
         {

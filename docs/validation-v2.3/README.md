@@ -160,3 +160,17 @@ task grant denied fresh admission.
 
 The synthetic connector persisted scoped action-key idempotency in PostgreSQL.
 No real business service or provider was used.
+
+## Phase 6 — bounded deterministic evaluation
+
+Rules, ordered FIRST decision tables, flat projections and validation use
+typed bounded programs and exact primitive schemas. The interpreter operates
+on already scoped JSON and produces deterministic output bytes. The executor
+saves the usual step artifact under the existing lease. SDK Task nodes use
+the same declarative reference as YAML.
+
+Release build passed. After correcting the Unicode escape expectation in the
+golden test, all 85 workflow tests and 17 runtime unit tests passed. The seven
+affected E2E cases passed, including same-byte rule output across fresh runs,
+duplicate admission, zero model calls or spent/reserved usage, and execution
+with the legacy order module disabled.

@@ -35,8 +35,7 @@ public sealed class DefinitionPublisher(NpgsqlDataSource admin)
         var plan = new WorkflowCompiler().Compile(definition, capabilities);
         if (plan.CompilerVersion == WorkflowCompiler.TaskVersion)
         {
-            if (!DeclarativeTaskStore.PublicationEnabled ||
-                plan.Nodes.Any(node => node.TaskKind is not (null or TaskKind.Http or TaskKind.Mcp)))
+            if (!DeclarativeTaskStore.PublicationEnabled)
                 throw new DefinitionException("Task workflow publication is disabled for this plan.");
             await DeclarativeTaskStore.LockProjectAsync(c, tx, scope, false, ct);
         }

@@ -19,6 +19,9 @@ public sealed class WorkflowBuilder(string name, int version, string schema, str
     public WorkflowBuilder Activity(string id, string uses, string input, string next) =>
         Add(new() { Id = id, Type = "activity", Uses = uses, InputFrom = input, Next = next });
 
+    public WorkflowBuilder Task(string id, string uses, string input, string next, string? approval = null) =>
+        Add(new() { Id = id, Type = "task", Uses = uses, InputFrom = input, Next = next, MutationApproval = approval });
+
     public WorkflowBuilder Agent(string id, string uses, string input, string next) =>
         Add(new() { Id = id, Type = "agent", Uses = uses, InputFrom = input, Next = next });
 

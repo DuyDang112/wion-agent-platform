@@ -18,7 +18,7 @@ public sealed partial class ExecutionFixture
         await grant.ExecuteNonQueryAsync();
     }
 
-    internal async Task<Uri> StartConsolidatedWorkerAsync(int? projectSlots = null, bool enableTasks = false)
+    internal async Task<Uri> StartConsolidatedWorkerAsync(int? projectSlots = null, bool enableTasks = false, bool legacyOrderModule = true)
     {
         foreach (var pool in new[] { "Workflow", "Activity", "Tool" })
             await StopAsync(pool);
@@ -26,7 +26,7 @@ public sealed partial class ExecutionFixture
         listener.Start();
         var port = ((IPEndPoint)listener.LocalEndpoint).Port;
         listener.Stop();
-        Start("Task", probePort: port, taskProjectSlots: projectSlots, enableTasks: enableTasks);
+        Start("Task", probePort: port, taskProjectSlots: projectSlots, enableTasks: enableTasks, legacyOrderModule: legacyOrderModule);
         return new($"http://127.0.0.1:{port}");
     }
 

@@ -80,7 +80,7 @@ public sealed partial class ExecutionFixture : IAsyncLifetime
         new DefinitionPublisher(_admin).PublishAsync(tenant.Scope, definition, Definitions.Capabilities(), "mock", ct);
 
     internal void Start(string pool, string? fault = null, bool mutations = true, int? probePort = null,
-        int? taskProjectSlots = null, bool enableTasks = false)
+        int? taskProjectSlots = null, bool enableTasks = false, bool legacyOrderModule = true)
     {
         if (_workers.ContainsKey(pool)) throw new InvalidOperationException("Worker already running.");
         var host = pool == "DurableDispatchReplica" ? "DurableDispatch" : pool;
@@ -101,6 +101,7 @@ public sealed partial class ExecutionFixture : IAsyncLifetime
         foreach (var logicalPool in logicalPools)
             env["WION_" + logicalPool.ToUpperInvariant() + "_TOKEN"] = Tenant.Tokens[logicalPool];
         if (task) env["WION_TASK_POOLS"] = string.Join(",", logicalPools);
+        if (task && !legacyOrderModule) env["WION_ENABLE_LEGACY_ORDER_MODULE"] = "false";
         if (probePort is { } port) env["WION_WORKER_PROBE_PORT"] = port.ToString(System.Globalization.CultureInfo.InvariantCulture);
         if (taskProjectSlots is { } slots) env["WION_TASK_PROJECT_SLOTS"] = slots.ToString(System.Globalization.CultureInfo.InvariantCulture);
         if (enableTasks)

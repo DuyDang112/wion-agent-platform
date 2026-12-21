@@ -38,4 +38,15 @@ public sealed record TaskDefinitionSpec
     public Dictionary<string, string>? CopyFields { get; init; }
     public Dictionary<string, JsonElement>? OnTrue { get; init; }
     public Dictionary<string, JsonElement>? OnFalse { get; init; }
+    public string? HitPolicy { get; init; }
+    public TaskDecisionRowDefinition[]? Rows { get; init; }
+    public Dictionary<string, JsonElement>? Default { get; init; }
+    public bool? FailOnNoMatch { get; init; }
+    public Dictionary<string, JsonElement>? Literals { get; init; }
+}
+
+public sealed record TaskDecisionRowDefinition
+{
+    public TaskExpression Expression { get; init; } = new();
+    public Dictionary<string, JsonElement> Values { get; init; } = [];
 }

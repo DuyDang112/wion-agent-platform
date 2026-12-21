@@ -8,12 +8,34 @@ public static class RuleTaskRules
     {
         int visited = 0;
         return ValidExpression(rule.Expression, inputSchema, 1, ref visited) &&
-            rule.CopyFields is { Length: <= 32 } && rule.CopyFields.All(copy => copy is not null &&
-                copy.Target is { Length: >= 1 and <= 64 } && copy.Field is { Length: >= 1 and <= 64 } &&
-                BoundedObjectSchema.CanMapField(inputSchema, copy.Field, outputSchema, copy.Target)) &&
+            ValidCopies(rule.CopyFields, inputSchema, outputSchema) &&
             ValidOutput(rule.CopyFields, rule.OnTrue, outputSchema) &&
             ValidOutput(rule.CopyFields, rule.OnFalse, outputSchema);
     }
+
+    public static bool IsValid(DecisionTaskSpec decision, string inputSchema, string outputSchema)
+    {
+        if (decision.Rows is not { Length: >= 1 and <= 32 } ||
+            !ValidCopies(decision.CopyFields, inputSchema, outputSchema) ||
+            decision.FailOnNoMatch == (decision.Default is not null) ||
+            decision.Default is { } fallback && !ValidOutput(decision.CopyFields, fallback, outputSchema)) return false;
+
+        int visited = 0;
+        foreach (var row in decision.Rows)
+            if (row is null || !ValidExpression(row.Expression, inputSchema, 1, ref visited) ||
+                !ValidOutput(decision.CopyFields, row.Values, outputSchema)) return false;
+        return true;
+    }
+
+    public static bool IsValid(ProjectionTaskSpec projection, string inputSchema, string outputSchema, bool validation) =>
+        ValidCopies(projection.CopyFields, inputSchema, outputSchema) &&
+        ValidOutput(projection.CopyFields, projection.Literals, outputSchema) &&
+        (!validation || projection.Literals.Any(value => value.Target == "valid" && value.Value.ValueKind == JsonValueKind.True));
+
+    private static bool ValidCopies(TaskFieldCopy[]? fields, string inputSchema, string outputSchema) =>
+        fields is { Length: <= 32 } && fields.All(copy => copy is not null &&
+            copy.Target is { Length: >= 1 and <= 64 } && copy.Field is { Length: >= 1 and <= 64 } &&
+            BoundedObjectSchema.CanMapField(inputSchema, copy.Field, outputSchema, copy.Target));
 
     private static bool ValidExpression(TaskExpression? expression, string schema, int depth, ref int visited)
     {

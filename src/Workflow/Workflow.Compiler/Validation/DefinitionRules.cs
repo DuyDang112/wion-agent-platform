@@ -17,7 +17,8 @@ internal static class DefinitionRules
             c.Kind is not ("agent" or "activity" or "tool") ||
             !BoundedObjectSchema.IsSupported(c.InputSchema) ||
             !BoundedObjectSchema.IsSupported(c.OutputSchema) ||
-            (c.TaskSpec is null ? c.HandlerKey is TaskSpec.HttpHandler or TaskSpec.RuleHandler
+            (c.TaskSpec is null ? c.HandlerKey is TaskSpec.HttpHandler or TaskSpec.RuleHandler or TaskSpec.DecisionHandler
+                 or TaskSpec.TransformHandler or TaskSpec.ValidationHandler
                 : TaskCompiler.CanonicalKind(c) is null) ||
             (c.Kind == "agent" ? c.Instruction is not { Length: > 0 and <= 4096 } || c.HandlerKey is not null
                 : !ValidKey(c.HandlerKey) || c.Instruction is not null))
