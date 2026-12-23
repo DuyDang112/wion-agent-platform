@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Database.Migrations/WionAgent.Database.Migrations.csproj" />
+    <ProjectReference Include="../../Persistence.PostgreSql/WionAgent.Persistence.PostgreSql.csproj" />
+    <ProjectReference Include="../../../ExecutionPlane/Runtime.Infrastructure/WionAgent.Runtime.Infrastructure.csproj" />
+    <Compile Include="../MigrationProcess.cs" Link="MigrationProcess.cs" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
+    <Compile Include="../PlatformTestPostgres.cs" Link="Infrastructure/PlatformTestPostgres.cs" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

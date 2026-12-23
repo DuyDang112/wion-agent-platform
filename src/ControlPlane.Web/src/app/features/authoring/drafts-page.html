@@ -1,0 +1,39 @@
+@let project = route.project();
+@let result = state();
+<header class="page-hero">
+  <div><h1>{{ title }}</h1><p>{{ kind === 'workflow' ? 'Prepare, validate, and publish workflow revisions.' : 'Manage declarative agent drafts and their revisions.' }}</p></div>
+  <div class="actions">
+    @if (project?.access?.read) { <a class="button" [routerLink]="[...(project?.link ?? []), 'catalog']">Catalog</a> }
+    @if (project?.access?.edit) {
+      <a class="button primary" [routerLink]="[...(project?.link ?? []), group, 'new']">New {{ kind }} <wa-icon name="arrowRight" [size]="17" /></a>
+    }
+  </div>
+</header>
+@switch (result.status) {
+  @case ('loading') { <wa-status-panel loadingLabel="Loading drafts…" /> }
+  @case ('error') { <wa-status-panel [reason]="result.reason" (retry)="retry()" /> }
+  @case ('ready') {
+    <section class="panel" [attr.aria-label]="title + ' drafts'">
+      @if (result.value.length === 0) {
+        <div class="directory-empty"><span class="icon-tile"><wa-icon [name]="kind === 'workflow' ? 'workflow' : 'box'" /></span>
+          <h2>No {{ kind }} drafts on this page</h2>
+          @if (project?.access?.edit) { <p>Create a draft to get started.</p> }
+        </div>
+      } @else {
+        <ul class="directory-entries">
+          @for (item of result.value.slice(0, pageSize); track item.id) {
+            <li><a class="directory-row" [routerLink]="[...(project?.link ?? []), group, item.id]">
+              <span class="icon-tile"><wa-icon [name]="kind === 'workflow' ? 'workflow' : 'box'" /></span>
+              <span class="entry-name"><strong>{{ item.name }}</strong><small>Revision {{ item.revision }} · {{ item.updatedAt | date:'medium' }}</small></span>
+              @if (item.publishedRevision === item.revision) { <span class="tag">Published</span> }
+              <wa-icon name="arrowRight" [size]="17" />
+            </a></li>
+          }
+        </ul>
+      }
+      @if (offset() > 0 || result.value.length > pageSize) {
+        <wa-page-controls [offset]="offset()" [pageSize]="pageSize" [hasMore]="result.value.length > pageSize" (change)="offset.set($event)" />
+      }
+    </section>
+  }
+}

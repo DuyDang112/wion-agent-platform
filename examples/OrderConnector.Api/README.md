@@ -1,3 +1,6 @@
 # Synthetic connector API
 
-Local demonstration only. POST /lookup, /mcp (2025-06-18 JSON subset), /record-review (in-memory idempotency dictionary), /stats/{orderId} for tests. No real order changes. Never deploy to production.
+The [declarative refund demo](../declarative-refund/README.md) calls
+`GET /task/orders/{orderId}` with a disposable bearer credential. This local
+service returns synthetic orders. The other routes serve connector and replay
+regression tests.

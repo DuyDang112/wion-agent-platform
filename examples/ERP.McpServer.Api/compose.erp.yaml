@@ -1,0 +1,15 @@
+services:
+  erp-demo:
+    build:
+      context: ../..
+      target: erp
+    environment:
+      ASPNETCORE_URLS: "http://0.0.0.0:8080"
+      ERP_MCP_DEVELOPMENT: "true"
+      ERP_MCP_ISSUER: "http://127.0.0.1:${WION_CONTROL_CONSOLE_PORT:-8094}/"
+      ERP_MCP_INTROSPECTION_ENDPOINT: "http://identity-api:8080/connect/introspect"
+      ERP_MCP_INTROSPECTION_SECRET: "${WION_ERP_INTROSPECTION_SECRET:-local-only-erp-introspection-secret-01}"
+    ports: ["127.0.0.1:${WION_ERP_PORT:-8093}:8080"]
+    depends_on:
+      identity-api:
+        condition: service_healthy

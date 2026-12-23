@@ -1,0 +1,41 @@
+@let title = (entry() ? 'Rename ' : 'Create ') + kind();
+@if (!opened()) {
+  <button class="button" type="button" (click)="open()">{{ title }}</button>
+} @else {
+  <form class="panel feature-card" [attr.aria-label]="title" (submit)="$event.preventDefault(); submit()">
+    <h2>{{ title }}</h2>
+    <fieldset [disabled]="busy() || !!pending()">
+      <label>{{ kind() === 'project' ? 'Project name' : 'Organization name' }}
+        <input #nameInput required maxlength="128" [value]="name()" (input)="name.set(nameInput.value)" />
+      </label>
+      @if (!entry()) {
+        <label>Initial budget (USD)
+          <input #budgetInput required inputmode="decimal" [value]="budget()" (input)="budget.set(budgetInput.value)" />
+        </label>
+      }
+    </fieldset>
+    @if (error()) { <p class="notice danger" role="alert">{{ error() }}</p> }
+    @if (pending(); as creation) {
+      <p class="mono resource-id">{{ creation.id }}</p>
+    }
+    @if (currentName(); as current) {
+      <p>Current name: <strong>{{ current }}</strong></p>
+    }
+    <div class="actions">
+      @if (pending()) {
+        <button class="button primary" type="button" [disabled]="busy()" (click)="checkCreation()">Check creation</button>
+        <button class="button" type="button" [disabled]="busy()" (click)="retryCreation()">Retry same creation</button>
+      } @else if (checkName()) {
+        @if (currentName() !== null) {
+          <button class="button" type="button" [disabled]="busy()" (click)="useCurrentName()">Use current name as baseline</button>
+        } @else {
+          <button class="button" type="button" [disabled]="busy()" (click)="reloadName()">Read current name</button>
+        }
+      } @else {
+        <button class="button primary" type="submit" [disabled]="busy()">{{ entry() ? 'Save name' : title }}</button>
+      }
+      <button class="button subtle" type="button" [disabled]="busy()" (click)="opened.set(false)">Close</button>
+    </div>
+  </form>
+}
+@if (notice()) { <p class="notice success" role="status">{{ notice() }}</p> }

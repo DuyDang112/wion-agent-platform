@@ -7,19 +7,19 @@ provides canonical relational mappings and scoped connections. Identity
 retains its own database and EF migrations. Temporal storage follows its own
 deployment lifecycle.
 
-The current platform hosts accept history
-`20261221081947_InitialPlatformBaseline` with EF product version `10.0.16`.
+The current platform hosts require `20261221081947_InitialPlatformBaseline`
+and `20261222023523_ParallelActivations` with EF product version `10.0.16`.
 The migrator checks PostgreSQL 17, the catalog contract, application role
 privileges and relevant database settings. The reference uses UTF8 with
 `en_US.utf8` collation and character classification. Runtime and Control
-roles have SELECT on platform history. API, worker and bootstrap startup
+roles have SELECT on platform history. The API, workers and [platform provisioning job](../Platform.Provisioning)
 require the supported version, and readiness checks it through the workload
 roles.
 
 | Database state | Deployment action |
 | --- | --- |
 | Empty dedicated platform database with the provisioned roles | Run `migrate`. |
-| Exact legacy 001–008 schema with no EF history | Use the platform migrator to `verify`, then run explicit `adopt-baseline`. |
+| Exact legacy 001–008 schema with no EF history | Run `verify` and `adopt-baseline`, then run `migrate`. |
 | Supported EF history and matching catalog | Run `migrate` again to verify the current chain. |
 | Earlier legacy release | Complete its supported offline cutover using the corresponding release. Then verify the final 001–008 contract before adoption. |
 | Partial or unexpected catalog, grants, seeds or history | Stop deployment and compare the restored database with the release contract. |
@@ -37,20 +37,38 @@ the same PostgreSQL service. Temporal's role owns its two databases and
 the version-matched Temporal tools manage their schemas. The platform job
 owns the `wionagent` schema and history. [Temporal SQL deployment](https://docs.temporal.io/self-hosted-guide/small-deployment)
 
+Root Compose provisions `wion_identity` on `postgres:5432`. Separate Identity
+jobs manage EF migrations and seed records. Identity API serves with the
+`wion_identity_runtime` role. [Standalone Identity deployment](../../src/IdentityPlane/README.md)
+
+When switching an existing local project, the former standalone Identity
+volume remains available for an explicit backup and restore. The root stack
+uses the database on the shared service.
+
 Compose waits for PostgreSQL connectivity, provisions database roles,
-runs the platform and Temporal schema jobs, and creates the default
-Temporal namespace before starting the workers. Start with a fresh Compose
+runs the platform and Temporal schema jobs, provisions the initial tenant and
+worker credentials, and creates the default Temporal namespace before starting
+the workers. Start with a fresh Compose
 project when moving from the previous SQLite-based demo. The PostgreSQL
 configuration begins with new Temporal stores, and provisioning rejects
 pairing an existing database with run records and missing Temporal stores.
 Set `WION_CONTROL_PORT`, `WION_TEMPORAL_PORT` and `WION_TEMPORAL_UI_PORT`
 when running alongside an existing local stack.
 
-The [Execution-only overlay](../../compose.execution.yaml) uses the same database,
-Temporal, migrator and bootstrap with Execution Plane services.
+To start just the [shared infrastructure](../../compose.infrastructure.yaml)
+in its own project, wait for the migration and namespace jobs to finish.
 
 ```sh
-docker compose -p wionagent-current -f compose.yaml -f compose.execution.yaml up -d --build --wait
+docker compose -p wion-infra -f compose.infrastructure.yaml up -d --build
+docker compose -p wion-infra -f compose.infrastructure.yaml wait database-migrations
+docker compose -p wion-infra -f compose.infrastructure.yaml wait temporal-namespace
+```
+
+The [Execution-only Compose](../../src/ExecutionPlane/compose.execution.plane.yaml) uses the same database,
+Temporal, migrator and provisioning job with Execution Plane services.
+
+```sh
+docker compose -p wionagent-current -f src/ExecutionPlane/compose.execution.plane.yaml up -d --build --wait
 ```
 
 For managed deployments, provision `wion_control` and `wion_runtime` as separate
@@ -66,7 +84,7 @@ shows the migration secret and workload boundary.
 
 1. Confirm the prior release and the database, Temporal and key identities.
    Freeze new admissions, drain work as required by the existing execution
-   release, and stop bootstrap, API, dispatcher and workers. Preserve
+   release, and stop platform provisioning, API, dispatcher and workers. Preserve
    outstanding receipts and reserved usage for reconciliation.
 2. Take and rehearse a coordinated backup of PostgreSQL, Temporal state and
    key material. Run contract verification on the restored copy and record
@@ -79,6 +97,7 @@ shows the migration secret and workload boundary.
    ```sh
    docker compose run --rm database-migrations verify --database wionagent --expected legacy-001-008
    docker compose run --rm database-migrations adopt-baseline --database wionagent --expected legacy-001-008 --confirm
+   docker compose run --rm database-migrations migrate --database wionagent
    docker compose run --rm database-migrations verify --database wionagent --expected managed
    ```
 
@@ -91,8 +110,13 @@ shows the migration secret and workload boundary.
 4. Start compatible services and verify readiness. Use read-only canaries,
    then reconcile uncertain external outcomes before resuming admissions.
 
-Use the [current dag-v4 rollout](../../docs/V2.3.md#cutover-to-the-unified-task-route)
-and the unified Task Worker credential. For an earlier 001–007 store, complete
+For an existing EF-managed store, drain and back up the platform using
+steps 1–2, then run `migrate` followed by `verify --expected managed`.
+Drain executions on older workflow types with the previous worker before
+starting the updated hosts. Publish a new definition version and point
+callers to the resulting `dag-v5` deployment before reopening admissions.
+Use the unified Task Worker credential and queues. [Unified task cutover](../../docs/V2.3.md#cutover-to-the-unified-task-route)
+For an earlier 001–007 store, complete
 the offline cutover using its release artifacts before adoption. The SQL
 sequence and its checksums are retained in Git revision `1bfbe71` as
 historical evidence.

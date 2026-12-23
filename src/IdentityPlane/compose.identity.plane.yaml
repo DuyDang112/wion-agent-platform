@@ -1,0 +1,14 @@
+# Development Identity Plane. PostgreSQL can be started separately under the same project.
+name: wionagent-identity-dev
+
+include:
+  - compose.identity.services.yaml
+services:
+  postgres:
+    extends:
+      file: ../../compose.infrastructure.yaml
+      service: postgres
+  identity-api:
+    ports: ["127.0.0.1:${WION_IDENTITY_PORT:-8092}:8080"]
+volumes:
+  postgres-data:

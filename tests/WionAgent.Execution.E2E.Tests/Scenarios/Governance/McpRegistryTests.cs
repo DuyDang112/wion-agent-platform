@@ -1,10 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
-using WionAgent.Execution.E2E.Tests.Infrastructure;
-using WionAgent.Runtime.Abstractions.Execution;
+using System.Text.Json;
+using WionAgent.Business.OrderManagement;
+using WionAgent.Execution.Tests.Infrastructure;
 using WionAgent.Workflow.Definitions;
 using Xunit;
-using static WionAgent.Execution.E2E.Tests.Scenarios.Governance.GovernanceTestApi;
+using static WionAgent.ControlPlane.Tests.GovernanceTestApi;
 
 namespace WionAgent.Execution.E2E.Tests.Scenarios.Governance;
 
@@ -32,14 +33,14 @@ public sealed class McpRegistryTests(ExecutionFixture fixture)
         const string inputSchema = """{"type":"object","required":["orderId"],"properties":{"orderId":{"type":"string"}},"additionalProperties":false}""";
         var toolBody = new { id = tool, connectionId = connection, name = "erp-lookup", version = 1,
             remoteName = "lookup_order", description = "Read-only ERP order lookup",
-            inputSchema, outputSchema = DefaultExecutionProfile.InputSchema, authMode = "bearer" };
+            inputSchema, outputSchema = OrderManagementModule.OrderOutput, authMode = "bearer" };
         await Status(api.Client.PostAsJsonAsync(sibling + "/mcp/tools", toolBody), HttpStatusCode.Conflict);
         await Status(api.Client.PostAsJsonAsync(mcp + "/tools", toolBody), HttpStatusCode.NoContent);
         var workflow = new WorkflowDefinition
         {
             Name = "registry-proof", Version = 1, Entrypoint = "lookup", InputSchema = inputSchema,
             MaxModelCalls = 1, MaxCostUsd = .05m,
-            Nodes = [new() { Id = "lookup", Type = "tool", Uses = "erp-lookup@1", Next = "done" },
+            Nodes = [new() { Id = "lookup", Type = "task", Uses = "erp-lookup@1", Next = "done" },
                 new() { Id = "done", Type = "end", InputFrom = "lookup", Outcome = "completed" }]
         };
         var body = new { workflow, provider = "mock" };
@@ -50,18 +51,13 @@ public sealed class McpRegistryTests(ExecutionFixture fixture)
         var run = Guid.NewGuid();
         await Status(api.Client.PostAsJsonAsync(path + "/runs", Run(dep, run)), HttpStatusCode.Accepted);
         Assert.Equal("completed", (await TerminalAsync(api, path, run)).GetProperty("status").GetString());
-        var alias = body with { workflow = workflow with
-            { Name = "registry-task-proof", Nodes = [workflow.Nodes[0] with { Type = "task" }, workflow.Nodes[1]] } };
-        var task = await Body(api.Client.PostAsJsonAsync(path + "/workflows/publish", alias));
-        var taskDeployment = task.GetProperty("deploymentId").GetGuid();
-        var taskRun = Guid.NewGuid();
-        await Status(api.Client.PostAsJsonAsync(path + "/runs", Run(taskDeployment, taskRun)), HttpStatusCode.Accepted);
-        Assert.Equal("completed", (await TerminalAsync(api, path, taskRun)).GetProperty("status").GetString());
+        var toolReceipt = await api.Client.GetFromJsonAsync<JsonElement>(path + $"/runs/{run}/tools");
+        Assert.Equal("confirmed", Assert.Single(toolReceipt.EnumerateArray()).GetProperty("state").GetString());
         await Status(api.Client.PutAsJsonAsync(mcp + $"/tools/{tool}/permission", new { enabled = false, expectedRevision = 1 }), HttpStatusCode.NoContent);
         await Status(api.Client.PostAsJsonAsync(path + "/workflows/publish", body), HttpStatusCode.UnprocessableEntity);
-        await Status(api.Client.PostAsJsonAsync(path + "/runs", Run(taskDeployment, Guid.NewGuid())), HttpStatusCode.Forbidden);
         var denied = Guid.NewGuid();
-        await Status(api.Client.PostAsJsonAsync(path + "/runs", Run(dep, denied)), HttpStatusCode.Accepted);
-        Assert.NotEqual("completed", (await TerminalAsync(api, path, denied)).GetProperty("status").GetString());
+        await Status(api.Client.PostAsJsonAsync(path + "/runs", Run(dep, denied)), HttpStatusCode.Forbidden);
+        await Status(api.Client.GetAsync(path + $"/runs/{denied}"), HttpStatusCode.NotFound);
+        await Status(api.Client.PostAsJsonAsync(path + "/runs", Run(dep, run)), HttpStatusCode.Accepted);
     }
 }

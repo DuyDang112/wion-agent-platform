@@ -1,10 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using WionAgent.Execution.E2E.Tests.Infrastructure;
+using WionAgent.Execution.Tests.Infrastructure;
 using WionAgent.Workflow.Definitions;
 using Xunit;
-using static WionAgent.Execution.E2E.Tests.Scenarios.Governance.GovernanceTestApi;
+using static WionAgent.ControlPlane.Tests.GovernanceTestApi;
 
 namespace WionAgent.Execution.E2E.Tests.Scenarios;
 
@@ -18,7 +18,7 @@ public sealed class DeclarativeHttpTests(ExecutionFixture fixture)
     public async Task ApprovedMutationUsesOneDurableEffectAcrossTaskWorkerDeath()
     {
         await fixture.GrantFixtureOrganizationAdminAsync();
-        await fixture.StartConsolidatedWorkerAsync(enableTasks: true);
+        await fixture.RestartWithProbeAsync("Task", enableTasks: true);
         try
         {
             await using var api = await fixture.StartAuthoringAsync(enableTasks: true);
@@ -147,7 +147,7 @@ public sealed class DeclarativeHttpTests(ExecutionFixture fixture)
                 return (versionId, result.GetProperty("digest").GetString()!);
             }
         }
-        finally { await fixture.RestoreDedicatedWorkersAsync(); }
+        finally { await fixture.RestoreTaskWorkerAsync(); }
     }
 
     private static HttpOperationDefinition Operation(string name, string method, string path, string output, bool readOnly) => new()

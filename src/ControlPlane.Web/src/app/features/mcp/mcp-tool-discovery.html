@@ -1,0 +1,56 @@
+<section class="panel feature-card" aria-label="MCP discovery">
+  <h2>Discover and sync tools</h2>
+  <p class="resource-id">Connection <code>{{ connection().id }}</code></p>
+  <div class="actions">
+    <button type="button" class="button primary" [disabled]="busy()" (click)="discover()">Discover tools</button>
+    <button type="button" class="button subtle" [disabled]="busy()" (click)="close.emit()">Close discovery</button>
+  </div>
+  @if (busy()) { <p role="status">Waiting for the Control Plane…</p> }
+  @if (notice()) { <p class="notice success" role="status">{{ notice() }}</p> }
+  @if (error()) { <p class="notice danger" role="alert">{{ error() }}</p> }
+  @if (result(); as snapshot) {
+    <h3>Discovered at connection revision {{ snapshot.connectionRevision }}</h3>
+    <ul class="compact-list">
+      @for (tool of snapshot.tools; track tool.name) {
+        <li>
+          <div>
+            <strong>{{ tool.name }}</strong>
+            @if (tool.description) { <small>{{ tool.description }}</small> }
+          </div>
+          <button type="button" class="button" [disabled]="busy()" (click)="selected.set(tool)">Review {{ tool.name }}</button>
+        </li>
+      } @empty { <li>No tools returned from the MCP server.</li> }
+    </ul>
+    @if (selected(); as tool) {
+      @for (review of [tool]; track review.name) {
+        <div class="confirm-box">
+          <h3>{{ review.name }} schemas</h3>
+          <details open><summary>Discovered input schema</summary><pre class="data-preview">{{ schema(review.inputSchema) }}</pre></details>
+          @if (review.outputSchema; as outputSchema) {
+            <details open><summary>Discovered output schema</summary><pre class="data-preview">{{ schema(outputSchema) }}</pre></details>
+          } @else { <p>This tool needs an output schema before it can be synced.</p> }
+          @if (drift(review)) { <p class="notice">A published version has a different schema. Review it before publishing a new version.</p> }
+          @for (row of prior(review); track row.id) {
+            <details>
+              <summary>Published schemas for {{ row.reference }}</summary>
+              <p>Input schema</p><pre class="data-preview">{{ schema(row.inputSchema) }}</pre>
+              <p>Output schema</p><pre class="data-preview">{{ schema(row.outputSchema) }}</pre>
+            </details>
+          }
+          @if (review.outputSchema) {
+            <form (submit)="$event.preventDefault(); sync(name.value, version.value, readOnly.checked)">
+              <fieldset [disabled]="busy()">
+                <div class="form-columns">
+                  <label>Published tool name <input #name required maxlength="64" autocomplete="off"></label>
+                  <label>Tool version <input #version type="number" min="1" max="2147483647" step="1" value="1" required></label>
+                </div>
+                <label class="mcp-checkbox"><input #readOnly type="checkbox" required> I reviewed both schemas and confirmed this tool is read-only.</label>
+                <button class="button primary" type="submit">Sync tool version</button>
+              </fieldset>
+            </form>
+          }
+        </div>
+      }
+    }
+  }
+</section>

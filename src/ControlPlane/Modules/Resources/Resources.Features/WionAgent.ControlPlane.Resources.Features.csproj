@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../../../../BuildingBlocks/Infrastructure/WionAgent.BuildingBlocks.Infrastructure.csproj" />
+    <ProjectReference Include="../Resources.Infrastructure/WionAgent.ControlPlane.Resources.Infrastructure.csproj" />
+    <ProjectReference Include="../Resources.Domain/WionAgent.ControlPlane.Resources.Domain.csproj" />
+    <ProjectReference Include="../../../../Persistence/Persistence.PostgreSql/WionAgent.Persistence.PostgreSql.csproj" />
+    <ProjectReference Include="../../../../Workflow/Workflow.Serialization/WionAgent.Workflow.Serialization.csproj" />
+  </ItemGroup>
+</Project>

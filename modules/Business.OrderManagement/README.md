@@ -1,2 +1,5 @@
 # Business.OrderManagement
-Sample domain module consumed by composition roots only. Contains declarative refund advice workflow, agent and tool descriptors and an independently registered read-only order lookup handler. Deterministic synthetic fixtures, no real order processing or refund mutation.
+Compatibility module for published workflows and regression fixtures. It
+registers the trusted read-only lookup handler in the Task Worker when enabled.
+The [declarative refund demo](../../examples/declarative-refund/README.md)
+uses HTTP and rule tasks with this module disabled.

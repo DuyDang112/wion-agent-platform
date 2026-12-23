@@ -1,0 +1,59 @@
+.workflow-panel-heading {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  margin-bottom: .65rem;
+}
+.workflow-panel-heading > div { min-width: 0; }
+.feature-card .workflow-panel-heading :is(h2, p) { margin: 0; }
+.workflow-panel-heading p { font-size: var(--text-sm); }
+
+.workflow-stages, .workflow-steps, .workflow-edges { padding: 0; margin: 0; list-style: none; }
+.workflow-stages > li { position: relative; }
+.workflow-stages > li + li { margin-top: .6rem; }
+.workflow-stages > li + li::before {
+  position: absolute;
+  left: 50%;
+  height: .6rem;
+  bottom: 100%;
+  border-left: 1px dashed var(--accent-border);
+  content: '';
+}
+.workflow-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: .45rem;
+}
+.workflow-step {
+  height: 100%;
+  padding: .5rem .6rem;
+  border: 1px solid var(--border);
+  border-radius: var(--control-radius);
+  background: var(--surface-raised);
+  overflow-wrap: anywhere;
+}
+.workflow-step-heading { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .45rem; }
+.workflow-step-heading strong { min-width: 0; }
+.workflow-step-heading .icon-tile { width: 1.5rem; height: 1.5rem; border: 0; border-radius: .45rem; }
+.workflow-step-heading .icon-tile svg { width: .9375rem; height: .9375rem; }
+.workflow-step-heading .icon-tile:is([data-kind='parallel'], [data-kind='join'], [data-kind='switch']) {
+  color: var(--info);
+  background: var(--info-surface);
+}
+.workflow-step-heading .icon-tile[data-kind='approval'] { color: var(--warning); background: var(--warning-surface); }
+.workflow-step-heading .icon-tile[data-kind='end'] { color: var(--success); background: var(--success-surface); }
+.workflow-step-meta, .workflow-edges { margin-top: .35rem; font-size: var(--text-xs); color: var(--muted); }
+.workflow-step-meta { display: flex; flex-wrap: wrap; gap: .35rem .65rem; }
+.workflow-edges { display: flex; flex-wrap: wrap; gap: .25rem; }
+.workflow-edges li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .2rem .3rem;
+  border: 1px solid var(--border);
+  border-radius: .35rem;
+  padding: .125rem .35rem;
+  background: var(--surface);
+}
+.workflow-edges wa-icon { color: var(--accent); }
+.workflow-edges code { color: var(--ink); min-width: 0; }

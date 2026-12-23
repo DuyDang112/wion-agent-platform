@@ -1,0 +1,28 @@
+<form class="panel feature-card run-filters" aria-label="Run filters"
+    (submit)="$event.preventDefault(); applied.emit({ status: status.value, deploymentId: deployment.value })"
+    (reset)="applied.emit({})">
+  <div class="form-columns">
+    <label>
+      <span id="run-filter-status-label">Status</span>
+      <select #status aria-labelledby="run-filter-status-label">
+        <option value="">Any status</option>
+        <option value="accepted">Accepted</option>
+        <option value="running">Running</option>
+        <option value="cancel_requested">Cancellation requested</option>
+        <option value="completed">Completed</option>
+        <option value="failed">Failed</option>
+        <option value="needs_reconciliation">Needs reconciliation</option>
+        <option value="canceled">Canceled</option>
+      </select>
+    </label>
+    <label>Deployment ID
+      <input #deployment type="text" placeholder="Any deployment" autocomplete="off" spellcheck="false"
+        maxlength="36" title="Enter a deployment UUID"
+        pattern="(?!00000000-0000-0000-0000-000000000000)[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}">
+    </label>
+  </div>
+  <div class="actions">
+    <button type="submit" class="button primary">Apply filters</button>
+    <button type="reset" class="button">Clear filters</button>
+  </div>
+</form>

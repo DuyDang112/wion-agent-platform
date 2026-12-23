@@ -24,7 +24,7 @@ public sealed partial class PostgresRunStore
 
     internal static async Task<bool> IsActiveAsync(NpgsqlConnection c, NpgsqlTransaction? tx, ExecutionScope scope, bool lockRow, CancellationToken ct)
     {
-        if (!DynamicExecution.IsScope(scope)) return false;
+        if (!DynamicExecution.IsScope(scope) || BootstrapProviderProfiles.IsProfile(scope.DeploymentId)) return false;
         await using var cmd = Db.Command(c, tx, scope, """
             SELECT status FROM execution.runs WHERE org=@org AND project=@project AND run_id=@run AND deployment_id=@deployment
             """ + (lockRow ? " FOR UPDATE" : ""), ("deployment", scope.DeploymentId));

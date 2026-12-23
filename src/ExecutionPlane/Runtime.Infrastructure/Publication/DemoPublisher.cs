@@ -1,9 +1,3 @@
-using WionAgent.Runtime.Abstractions.Dynamic;
-using WionAgent.Workflow.Definitions;
-using System.Collections.Concurrent;
-using System.Security.Cryptography;
-using System.Text;
-using System.Text.Json;
 using Npgsql;
 using WionAgent.BuildingBlocks.Domain;
 using WionAgent.Runtime.Abstractions;
@@ -13,14 +7,11 @@ namespace WionAgent.Runtime.Infrastructure;
 
 public static class DemoPublisher
 {
-    // Standard global text pricing snapshot. Full context cap, no tools, no premium tiers.
-    public static ModelCostQuote RealQuote => new(DefaultExecutionProfile.RealPrice, 400_000, DefaultExecutionProfile.RealOutputTokens, 0.00000075m, 0.00000450m)
-    { CachedInputUsdPerToken = 0.000000075m };
     public static async Task SetupAsync(NpgsqlDataSource admin, ProjectScope scope, IReadOnlyDictionary<string, string> tokens,
         decimal orgLimit, decimal projectLimit, CancellationToken ct)
     {
         if (scope.OrganizationId == Guid.Empty || scope.ProjectId == Guid.Empty || orgLimit < 0 || projectLimit < 0 ||
-            tokens.Count != 6 || tokens.Keys.Any(p => p is not ("workflow" or "tool" or "agent" or "operator" or "activity" or "dispatch")) || tokens.Values.Any(t => t.Length < 24) || new[] { "workflow", "tool", "agent", "operator", "activity", "dispatch" }.Any(p => !tokens.TryGetValue(p, out var t) || t.Length < 24))
+            tokens.Count != 4 || new[] { "agent", "task", "operator", "dispatch" }.Any(p => !tokens.TryGetValue(p, out var t) || t.Length < 24))
             throw new ArgumentException("Invalid bootstrap configuration.");
         await using var c = await Db.OpenAsync(admin, scope, ct);
         await using var tx = await c.BeginTransactionAsync(ct);
@@ -73,23 +64,31 @@ public static class DemoPublisher
             if (!(bool)(await check.ExecuteScalarAsync(ct))!) throw new InvalidOperationException("Immutable version conflict.");
             return digest;
         }
-        var agent = await Version(DefaultExecutionProfile.Agent, "agent", new PublishedAgentSpec(DefaultExecutionProfile.Instruction, DefaultExecutionProfile.InputSchema, DefaultExecutionProfile.OutputSchema));
-        var tool = await Version(DefaultExecutionProfile.Tool, "tool", new PublishedToolSpec("lookup-order", true, DefaultExecutionProfile.InitialJson, DefaultExecutionProfile.OrderJson));
-        var policy = await Version(DefaultExecutionProfile.Policy, "policy", new PublishedPolicySpec(false, false, 0, 1, false, false));
-        foreach (var profile in new[]{(DefaultExecutionProfile.Deployment,DefaultExecutionProfile.Model,"mock",DefaultExecutionProfile.ModelName,DefaultExecutionProfile.Quote),
-            (DefaultExecutionProfile.RealDeployment,DefaultExecutionProfile.RealModel,"openai",DefaultExecutionProfile.RealModelName,RealQuote)})
+        var agent = await Version(BootstrapProviderProfiles.AgentVersionId, "agent", BootstrapProviderProfiles.Agent);
+        var tool = await Version(BootstrapProviderProfiles.ToolVersionId, "tool", BootstrapProviderProfiles.Tool);
+        var policy = await Version(BootstrapProviderProfiles.PolicyVersionId, "policy", BootstrapProviderProfiles.Policy);
+        var profiles = new[]
         {
-            var price = await Version(profile.Item5.PriceVersionId, "price", profile.Item5);
-            var model = await Version(profile.Item2, "model", new PublishedModelSpec(profile.Item3, profile.Item4, profile.Item5.MaxOutputTokens, profile.Item5.PriceVersionId));
-            var m = new PublishedExecutionManifest(profile.Item1, DefaultExecutionProfile.Agent, agent, profile.Item2, model, DefaultExecutionProfile.Tool, tool, DefaultExecutionProfile.Policy, policy,
-                profile.Item5.PriceVersionId, price, "wionagent.provider-profile.v1", DefaultExecutionProfile.Queue(scope, DefaultExecutionProfile.WorkflowQueue), true);
+            (BootstrapProviderProfiles.MockDeploymentId, BuiltInModelCatalog.MockVersionId,
+                BuiltInModelCatalog.MockModel, BuiltInModelCatalog.MockPrice),
+            (BootstrapProviderProfiles.OpenAiDeploymentId, BuiltInModelCatalog.OpenAiVersionId,
+                BuiltInModelCatalog.OpenAiModel, BuiltInModelCatalog.OpenAiPrice)
+        };
+        foreach (var (deploymentId, modelId, modelSpec, quote) in profiles)
+        {
+            var price = await Version(quote.PriceVersionId, "price", quote);
+            var model = await Version(modelId, "model", modelSpec);
+            var m = new PublishedExecutionManifest(deploymentId, BootstrapProviderProfiles.AgentVersionId, agent,
+                modelId, model, BootstrapProviderProfiles.ToolVersionId, tool, BootstrapProviderProfiles.PolicyVersionId, policy,
+                quote.PriceVersionId, price, BootstrapProviderProfiles.WorkflowType,
+                ExecutionTopology.Queue(scope, BootstrapProviderProfiles.MetadataQueue), true);
             var raw = PublishedCatalog.Encode(m); var digest = PublishedCatalog.Digest(raw);
             await Execute("INSERT INTO execution.deployments(org,project,deployment_id,digest,canonical_json) VALUES(@org,@project,@id,@digest,@json) ON CONFLICT DO NOTHING",
-                ("id", profile.Item1), ("digest", digest), ("json", raw));
+                ("id", deploymentId), ("digest", digest), ("json", raw));
             await using (var check = Db.Command(c, tx, scope, Guid.Empty, "SELECT EXISTS(SELECT 1 FROM execution.deployments WHERE org=@org AND project=@project AND deployment_id=@id AND digest=@digest AND canonical_json=@json)",
-                ("id", profile.Item1), ("digest", digest), ("json", raw)))
+                ("id", deploymentId), ("digest", digest), ("json", raw)))
                 if (!(bool)(await check.ExecuteScalarAsync(ct))!) throw new InvalidOperationException("Immutable deployment conflict.");
-            await Execute("INSERT INTO execution.deployment_access(org,project,deployment_id) VALUES(@org,@project,@id) ON CONFLICT DO NOTHING", ("id", profile.Item1));
+            await Execute("INSERT INTO execution.deployment_access(org,project,deployment_id) VALUES(@org,@project,@id) ON CONFLICT DO NOTHING", ("id", deploymentId));
         }
     }
 }

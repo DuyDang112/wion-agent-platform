@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../ControlPlane.Host/WionAgent.ControlPlane.Host.csproj" />
+    <ProjectReference Include="../../../../deploy/Platform.Provisioning/WionAgent.Platform.Provisioning.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../../ExecutionPlane/Runtime.Infrastructure/WionAgent.Runtime.Infrastructure.csproj" />
+    <ProjectReference Include="../../../Persistence/Database.Migrations/WionAgent.Database.Migrations.csproj" ReferenceOutputAssembly="false" />
+    <Compile Include="../../../Persistence/tests/MigrationProcess.cs" Link="Infrastructure/MigrationProcess.cs" />
+    <Compile Include="../../../Persistence/tests/PlatformTestPostgres.cs" Link="Infrastructure/PlatformTestPostgres.cs" />
+    <Compile Include="../Shared/*.cs" Link="Infrastructure/%(Filename)%(Extension)" />
+    <None Include="../../../../definitions/workflows/refund-dynamic.yaml" Link="Fixtures/refund-dynamic.yaml" CopyToOutputDirectory="PreserveNewest" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Respawn" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

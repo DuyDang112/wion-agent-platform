@@ -9,5 +9,11 @@ public enum TaskKind
     Transform = 5,
     Validation = 6,
     Custom = 7,
-    LegacyTool = 8
+    RegisteredTool = 8
+}
+
+public static class TaskKindExtensions
+{
+    public static bool IsPure(this TaskKind kind) =>
+        kind is TaskKind.Rule or TaskKind.Decision or TaskKind.Transform or TaskKind.Validation;
 }

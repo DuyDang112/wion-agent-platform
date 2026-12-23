@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Runtime.Abstractions/WionAgent.Runtime.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

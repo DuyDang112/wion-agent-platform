@@ -1,0 +1,57 @@
+@let result = state();
+@let title = month() ? 'Monthly budget' : 'Lifetime budget';
+<section class="panel feature-card" [attr.aria-label]="title">
+  <h2>{{ title }}</h2>
+  @if (notice()) { <p class="notice success" role="status">{{ notice() }}</p> }
+  @switch (result.status) {
+    @case ('loading') { <wa-status-panel loadingLabel="Loading budget…" /> }
+    @case ('error') { <wa-status-panel [reason]="result.reason" (retry)="reload()" /> }
+    @case ('ready') {
+      @let budget = latest() ?? result.value;
+      <dl class="key-values budget-balances">
+        <div><dt>Limit</dt><dd>{{ budget.limitUsd === null ? 'No monthly cap' : (budget.limitUsd | exactUsd) }}</dd></div>
+        <div><dt>Spent</dt><dd>{{ budget.spentUsd | exactUsd }}</dd></div>
+        <div><dt>Reserved</dt><dd>{{ budget.reservedUsd | exactUsd }}</dd></div>
+        @if ('revision' in budget) {
+          <div><dt>Revision</dt><dd>{{ budget.revision }}</dd></div>
+        } @else {
+          <div><dt>Account</dt><dd>{{ budget.blocked ? 'Blocked for review' : 'Active' }}</dd></div>
+        }
+      </dl>
+      @if (!baseline() && canEdit()) {
+        <button class="button" type="button" (click)="edit(budget)">Edit {{ title.toLowerCase() }}</button>
+      }
+      @if (scope().admin && month() && !canEdit()) {
+        <p>Monthly caps can be edited for the current UTC month and the next 24 months.</p>
+      }
+    }
+  }
+  @if (baseline() && canEdit()) {
+    <form class="budget-edit" [attr.aria-label]="'Edit ' + title.toLowerCase()" (submit)="$event.preventDefault(); save()">
+      <fieldset [disabled]="busy()">
+        @if (month()) {
+          <fieldset class="permission-options">
+            <label><input #noCap type="checkbox" [checked]="unlimited()" (change)="unlimited.set(noCap.checked)" /> No monthly cap</label>
+          </fieldset>
+        }
+        @if (!unlimited()) {
+          <label>Limit (USD) <input #amount inputmode="decimal" required maxlength="24"
+            [value]="proposed()" (input)="proposed.set(amount.value)" /></label>
+        }
+      </fieldset>
+      @if (error()) { <p class="notice danger" role="alert">{{ error() }}</p> }
+      <div class="actions">
+        @if (reviewing()) {
+          @if (latest()) {
+            <button class="button" type="button" [disabled]="busy()" (click)="useSaved()">Use saved budget as baseline</button>
+          } @else {
+            <button class="button" type="button" [disabled]="busy()" (click)="readSaved()">Read saved budget</button>
+          }
+        } @else {
+          <button class="button primary" type="submit" [disabled]="busy()">Save limit</button>
+        }
+        <button class="button subtle" type="button" [disabled]="busy()" (click)="close()">Cancel</button>
+      </div>
+    </form>
+  }
+</section>

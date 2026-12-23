@@ -1,0 +1,32 @@
+@let result = audit.state();
+@switch (result.status) {
+  @case ('loading') { <wa-status-panel loadingLabel="Loading audit events…" /> }
+  @case ('error') { <wa-status-panel [reason]="result.reason" (retry)="audit.reload()" /> }
+  @case ('ready') {
+    <section class="panel" aria-label="Audit events">
+      @if (!result.value.length) {
+        <div class="directory-empty"><p>No audit events on this page.</p></div>
+      } @else {
+        <div class="table-scroll finops-table" tabindex="0" role="region" aria-label="Audit events table">
+          <table>
+            <thead><tr><th scope="col">Time (UTC)</th><th scope="col">Action</th><th scope="col">Actor</th>
+              <th scope="col">Target ID</th><th scope="col">Revision</th></tr></thead>
+            <tbody>
+              @for (event of result.value.slice(0, audit.pageSize); track event.id) {
+                <tr>
+                  <td>{{ event.createdAt | date:'yyyy-MM-dd HH:mm:ss':'UTC' }}</td>
+                  <td>{{ event.action }}</td><td class="mono">{{ event.actor }}</td>
+                  <td class="mono">{{ event.targetId }}</td><td>{{ event.revision ?? '—' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      @if (audit.offset() || result.value.length > audit.pageSize) {
+        <wa-page-controls [offset]="audit.offset()" [pageSize]="audit.pageSize"
+          [hasMore]="result.value.length > audit.pageSize" (change)="audit.offset.set($event)" />
+      }
+    </section>
+  }
+}

@@ -26,6 +26,11 @@ app.MapPost("/record-review", async (JsonElement input, HttpRequest request) =>
     // Deliberate post-commit faults for E2E only, never real order mutations.
     if (order is "ORD-UNKNOWN" or "ORD-RECONCILE" or "ORD-API-RECONCILE") return Results.StatusCode(503);
     if (order is "ORD-DELAY" or "ORD-CANCEL") await Task.Delay(TimeSpan.FromSeconds(20));
+    if (order == "ORD-DRAIN")
+    {
+        await Task.Delay(TimeSpan.FromSeconds(4));
+    }
+
     return Results.Ok(new { orderId = order, status = "recorded" });
 });
 app.MapPost("/mcp", (JsonElement call, HttpRequest request, HttpResponse response) =>

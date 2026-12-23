@@ -1,0 +1,31 @@
+@if (opened()) {
+  <form class="panel feature-card" aria-label="Register model version"
+    (submit)="$event.preventDefault(); register(modelName.value, inputRate.value, outputRate.value, cachedRate.value)">
+    <h2>Register model and price version</h2>
+    <fieldset [disabled]="busy()">
+      <label>Provider
+        <select #providerInput aria-label="Provider" (change)="selectProvider(providerInput.value)">
+          @for (adapter of providers; track adapter) { <option [value]="adapter">{{ adapter }}</option> }
+        </select>
+      </label>
+      <label>Exact model name
+        <input #modelName maxlength="128" [disabled]="provider() === 'mock'" [required]="provider() === 'anthropic' || provider() === 'local'"
+          [placeholder]="provider() === 'mock' ? 'Built-in mock model' : provider() === 'openai' ? 'Blank uses the shipped default' : ''" />
+      </label>
+      <div class="form-columns">
+        <label>Input USD per token <input #inputRate inputmode="decimal" required maxlength="14" /></label>
+        <label>Output USD per token <input #outputRate inputmode="decimal" required maxlength="14" /></label>
+        <label>Cached input USD per token <input #cachedRate inputmode="decimal" required maxlength="14" value="0" /></label>
+      </div>
+    </fieldset>
+    @if (error()) { <p class="notice danger" role="alert">{{ error() }}</p> }
+    <div class="actions">
+      <button class="button primary" type="submit" [disabled]="busy()">Register version</button>
+      <button class="button subtle" type="button" [disabled]="busy()" (click)="close()">Cancel</button>
+    </div>
+  </form>
+} @else {
+  <div class="actions membership-actions">
+    <button class="button primary" type="button" (click)="opened.set(true)">Register model version</button>
+  </div>
+}

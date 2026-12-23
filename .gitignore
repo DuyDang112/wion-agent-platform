@@ -13,5 +13,5 @@ __pycache__/
 **/node_modules/
 **/.angular/
 src/IdentityPlane/Identity.Web/dist/
-src/ControlPlane/ControlPlane.Web/dist/
+src/ControlPlane.Web/dist/
 src/IdentityPlane/Identity.Api/wwwroot/identity/

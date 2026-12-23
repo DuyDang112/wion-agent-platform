@@ -19,7 +19,8 @@ public sealed class PostgresModelCallStore(NpgsqlDataSource db, ArtifactCrypto c
             FROM execution.model_calls WHERE org=@org AND project=@project AND run_id=@run AND call_id=@call
             """, ("call", call));
         await using var r = await cmd.ExecuteReaderAsync(ct);
-        if (!await r.ReadAsync(ct)) return null;
+        if (!await r.ReadAsync(ct))
+            return null;
         var receipt = new ModelCallReceipt(r.GetString(0), Enum.Parse<ModelCallState>(r.GetString(1)),
             r.IsDBNull(2) ? null : JsonSerializer.Deserialize<ModelResult>(r.GetString(2)),
             r.IsDBNull(3) ? null : JsonSerializer.Deserialize<Error>(r.GetString(3)));
@@ -28,7 +29,8 @@ public sealed class PostgresModelCallStore(NpgsqlDataSource db, ArtifactCrypto c
 
     public async Task<Result<ModelCallReceipt?>> ReadAsync(ExecutionScope scope, Guid callId, CancellationToken ct)
     {
-        if (!Valid(scope, callId)) return RuntimeErrors.Fail<ModelCallReceipt?>("model_scope_denied", ErrorKind.Forbidden);
+        if (!Valid(scope, callId))
+            return RuntimeErrors.Fail<ModelCallReceipt?>("model_scope_denied", ErrorKind.Forbidden);
         await using var c = await Db.OpenAsync(db, scope.Project, ct);
         if (!await auth.CheckDbAsync(c, null, scope, ct))
             return RuntimeErrors.Fail<ModelCallReceipt?>("model_scope_denied", ErrorKind.Forbidden);
@@ -48,15 +50,13 @@ public sealed class PostgresModelCallStore(NpgsqlDataSource db, ArtifactCrypto c
         if (!await PostgresRunStore.IsActiveAsync(c, tx, s, true, ct) || !await auth.CheckDbAsync(c, tx, s, ct))
             return RuntimeErrors.Fail<ModelCallAdmission>("model_scope_denied", ErrorKind.Forbidden);
 
-        var pin = await catalog.ReadAsync(c, tx, s.Project, s.DeploymentId, ct);
-        if (!pin.IsSuccess) return Result<ModelCallAdmission>.Failure(pin.Error!);
+        var pin = await catalog.ReadForRunAsync(c, tx, s, auth.ManifestDigest, ct);
+        if (!pin.IsSuccess)
+            return Result<ModelCallAdmission>.Failure(pin.Error!);
         var modelPin = pin.Value.ForStep(s.StepKey);
         if (modelPin.Manifest.ModelVersionId != request.ModelVersionId || modelPin.Price != quote
             || request.MaxOutputTokens != modelPin.Model.MaxOutputTokens)
             return RuntimeErrors.Fail<ModelCallAdmission>("model_claim_pin_denied", ErrorKind.Forbidden);
-        await using (var check = Db.Command(c, tx, s, "SELECT manifest_digest FROM execution.runs WHERE org=@org AND project=@project AND run_id=@run"))
-            if ((string?)await check.ExecuteScalarAsync(ct) != pin.Value.Digest)
-                return RuntimeErrors.Fail<ModelCallAdmission>("model_claim_pin_denied", ErrorKind.Forbidden);
         if (pin.Value.Manifest.Plan is { } plan)
         {
             if (DynamicExecution.Node(plan, s.StepKey) is not { Type: "agent" } node ||
@@ -152,7 +152,8 @@ public sealed class PostgresModelCallStore(NpgsqlDataSource db, ArtifactCrypto c
             SELECT 1 FROM execution.runs WHERE org=@org AND project=@project AND run_id=@run
             AND deployment_id=@deployment FOR UPDATE
             """, ("deployment", s.DeploymentId)))
-            if (await l.ExecuteScalarAsync(ct) is null) return RuntimeErrors.Fail<Unit>("model_permit_denied", ErrorKind.Forbidden);
+            if (await l.ExecuteScalarAsync(ct) is null)
+                return RuntimeErrors.Fail<Unit>("model_permit_denied", ErrorKind.Forbidden);
         var row = await ReadRowAsync(c, tx, s, permit.CallId, ct);
         if (row is null || row.Fence != permit.Fence || row.QuoteJson != JsonSerializer.Serialize(permit.Quote))
             return RuntimeErrors.Fail<Unit>("model_permit_denied", ErrorKind.Forbidden);
@@ -181,7 +182,8 @@ public sealed class PostgresModelCallStore(NpgsqlDataSource db, ArtifactCrypto c
             """, ("state", state.ToString()), ("accounting", accounting), ("known", release), ("actual", actual ?? 0m),
             ("result", result is null ? "" : JsonSerializer.Serialize(result)), ("error", error is null ? "" : JsonSerializer.Serialize(error)),
             ("call", permit.CallId), ("fence", permit.Fence)))
-            if (await cmd.ExecuteNonQueryAsync(ct) != 1) throw new InvalidOperationException("Lost model-call fence.");
+            if (await cmd.ExecuteNonQueryAsync(ct) != 1)
+                throw new InvalidOperationException("Lost model-call fence.");
 
         await using (var cmd = Db.Command(c, tx, s, """
             UPDATE execution.runs SET reserved_usd=reserved_usd-@release,spent_usd=spent_usd+@actual,
@@ -189,7 +191,8 @@ public sealed class PostgresModelCallStore(NpgsqlDataSource db, ArtifactCrypto c
             WHERE org=@org AND project=@project AND run_id=@run
             """, ("release", release ? row.Reserved : 0m), ("actual", actual ?? 0m),
             ("block", overBound || actual > row.Reserved)))
-            if (await cmd.ExecuteNonQueryAsync(ct) != 1) throw new InvalidOperationException("Missing budget account.");
+            if (await cmd.ExecuteNonQueryAsync(ct) != 1)
+                throw new InvalidOperationException("Missing budget account.");
 
         await HierarchicalBudget.SettleAsync(c, tx, s, release ? row.Reserved : 0m, actual ?? 0m, overBound || actual > row.Reserved, ct);
         await HierarchicalBudget.LedgerAsync(c, tx, s, permit.CallId, permit.Quote.PriceVersionId,

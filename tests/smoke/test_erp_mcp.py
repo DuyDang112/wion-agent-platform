@@ -2,14 +2,23 @@
 """Run the real OpenIddict, Control Plane, Temporal and ERP flow using the Compose ERP stack."""
 import json
 import os
-import secrets
 import sys
 import time
 import urllib.error
 import urllib.request
 import uuid
 
-from test_openiddict import ISSUER, REDIRECT, LoginForm, browser, get_code, jwt_claims, ok, request, token
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src/IdentityPlane/tests"))
+
+origin = f"http://127.0.0.1:{os.getenv('WION_CONTROL_CONSOLE_PORT', '8094')}"
+os.environ.setdefault("WION_TEST_IDENTITY_ISSUER", origin)
+os.environ.setdefault("WION_TEST_IDENTITY_REDIRECT",
+                      os.environ["WION_TEST_IDENTITY_ISSUER"].rstrip("/") + "/console/callback")
+os.environ.setdefault("WION_IDENTITY_SEED_PASSWORD", "WionAgent-Local-Demo1!")
+
+from oidc_client import ISSUER, LoginForm, browser, get_human, jwt_claims, ok, request, token
 
 CONTROL = os.environ.get("WION_TEST_OIDC_CONTROL_BASE_URL", "http://127.0.0.1:8090")
 ERP = os.environ.get("WION_TEST_ERP_BASE_URL", "http://127.0.0.1:8093")
@@ -31,16 +40,8 @@ def json_request(client, url, expected, bearer=None, body=None, method="GET", la
     with response:
         assert response.code == expected, f"{label or method}: expected {expected}, got {response.code}"
         raw = response.read(131072)
-        return json.loads(raw) if raw and response.headers.get("Content-Type", "").startswith("application/json") else None
-
-
-def get_human(client):
-    verifier = secrets.token_urlsafe(48)
-    code = get_code(client, verifier)
-    status, issued = token(client, grant_type="authorization_code", client_id="wionagent-web",
-                           code=code, redirect_uri=REDIRECT, code_verifier=verifier)
-    assert status == 200
-    return issued
+        media_type = response.headers.get("Content-Type", "").split(";", 1)[0]
+        return json.loads(raw) if raw and media_type in ("application/json", "application/problem+json") else None
 
 
 def initialize(client, access, expected):
@@ -50,9 +51,9 @@ def initialize(client, access, expected):
                                     "clientInfo": {"name": "erp-demo-test", "version": "1"}}}, "POST", "ERP initialize")
 
 
-def main(task_alias=False):
+def main():
     client = browser()
-    for health in [ISSUER + "/healthz", CONTROL + "/readyz", ERP + "/healthz"]:
+    for health in [ISSUER + "/.well-known/openid-configuration", CONTROL + "/readyz", ERP + "/healthz"]:
         deadline = time.monotonic() + 45
         while True:
             try:
@@ -109,16 +110,32 @@ def main(task_alias=False):
     sync = {"id": tool, "name": "erp-lookup", "version": 1, "remoteName": "lookup_order",
             "expectedConnectionRevision": discovery["connectionRevision"], "confirmReadOnly": False}
     cp(mcp + f"/connections/{connection}/sync-tool", 422, sync, "POST")
-    cp(mcp + f"/connections/{connection}/sync-tool", 204, dict(sync, confirmReadOnly=True), "POST")
+    reviewed = dict(sync, confirmReadOnly=True, expectedInputSchema=schema["inputSchema"],
+                    expectedOutputSchema=schema["outputSchema"])
+    cp(mcp + f"/connections/{connection}/sync-tool", 409,
+       dict(reviewed, expectedConnectionRevision=discovery["connectionRevision"] + 1), "POST")
+    stale_schema = dict(reviewed, expectedOutputSchema='{"type":"object","additionalProperties":false}')
+    conflict = cp(mcp + f"/connections/{connection}/sync-tool", 409, stale_schema, "POST")
+    assert conflict["code"] == "mcp_schema_changed"
+    assert not cp(mcp + "/tools")
+    cp(mcp + f"/connections/{connection}/sync-tool", 204, reviewed, "POST")
     registered = next(item for item in cp(mcp + "/tools") if item["id"] == tool)
-    assert registered["reference"] == "erp-lookup@1"
+    reference = registered["reference"]
+    assert reference == "erp-lookup@1"
     workflow = {"workflow": {"name": "erp-protected-flow", "version": 1, "entrypoint": "lookup",
                             "inputSchema": schema["inputSchema"], "maxModelCalls": 0, "maxCostUsd": 0,
-                            "nodes": [{"id": "lookup", "type": "task" if task_alias else "tool", "uses": "erp-lookup@1", "next": "done"},
+                            "nodes": [{"id": "lookup", "type": "task", "uses": reference, "next": "done"},
                                       {"id": "done", "type": "end", "inputFrom": "lookup", "outcome": "completed"}]},
                 "provider": "mock"}
     cp(route + "/workflows/publish", 422, workflow, "POST")
     cp(mcp + f"/tools/{tool}/permission", 204, {"enabled": True, "expectedRevision": 0}, "PUT")
+    task = cp(route + "/tasks/validate", body={
+        "apiVersion": "wionagent.io/task/v1", "name": "erp-lookup", "version": 1, "kind": "mcp",
+        "inputSchema": schema["inputSchema"], "outputSchema": schema["outputSchema"],
+        "spec": {"toolRef": reference},
+    }, method="POST")
+    assert task["reference"] == reference and task["versionId"] == registered["capabilityVersionId"]
+    assert cp(route + "/workflows/validate", body=workflow, method="POST")["compilerVersion"] == "dag-v5"
     publication = cp(route + "/workflows/publish", body=workflow, method="POST")
     count_url = ERP + "/demo/lookup-count"
     before = json_request(client, count_url, 200, machine["access_token"])["received"]
@@ -135,6 +152,7 @@ def main(task_alias=False):
         time.sleep(.4)
     assert status == "completed", f"ERP workflow terminal status: {status}"
     assert snapshot["modelCalls"] == snapshot["spent"] == snapshot["reserved"] == 0
+    assert cp(route + f"/finops/runs/{run}/ledger") == []
     result = cp(route + f"/runs/{run}/output")
     assert result == {"orderId": "ORD-1001", "status": "confirmed", "organization": org, "project": project}
     receipt, = cp(route + f"/runs/{run}/tools")
@@ -142,11 +160,10 @@ def main(task_alias=False):
     after = json_request(client, count_url, 200, machine["access_token"])["received"]
     assert after - before == 1
     ok("ERP received one authorized order lookup after duplicate admission")
-    if task_alias:
-        cp(mcp + f"/tools/{tool}/permission", 204, {"enabled": False, "expectedRevision": 1}, "PUT")
-        cp(route + "/runs", 403, dict(admission, runId=str(uuid.uuid4())), "POST")
-        ok("MCP task alias preserved its capability receipt and live revocation blocked fresh admission")
-    ok("Discovery, immutable registry version, grant, duplicate admission and persisted Temporal ERP result")
+    cp(mcp + f"/tools/{tool}/permission", 204, {"enabled": False, "expectedRevision": 1}, "PUT")
+    cp(route + "/runs", 403, dict(admission, runId=str(uuid.uuid4())), "POST")
+    ok("MCP task preserved its capability receipt and live revocation blocked fresh admission")
+    ok("Reviewed schemas and revision guard sync, and the pinned tool produced a persisted Temporal ERP result")
 
     credential_url = ISSUER + f"/v1/identity/clients/{client_id}/credential"
     rotated = json_request(client, credential_url, 200, human_access, {"expectedRevision": 1, "revoke": False}, "PUT")
@@ -207,5 +224,7 @@ def token_validation():
 if __name__ == "__main__":
     if sys.argv[1:] == ["--token-validation"]:
         token_validation()
+    elif len(sys.argv) == 1:
+        main()
     else:
-        main(task_alias=sys.argv[1:] == ["--task-alias"])
+        raise SystemExit("Usage: test_erp_mcp.py [--token-validation]")

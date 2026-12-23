@@ -20,7 +20,7 @@ internal static class ControlMappings
         ConfigureServiceAccounts(model.Entity<ServiceAccountsRow>());
     }
 
-    private static void ConfigureAudit(EntityTypeBuilder<AuditRow> table)
+    internal static void ConfigureAudit(EntityTypeBuilder<AuditRow> table)
     {
         table.ToTable("audit", "control", definition =>
         {
@@ -95,7 +95,9 @@ internal static class ControlMappings
             .HasConstraintName("bootstrap_receipts_org_project_fkey");
     }
 
-    private static void ConfigureDrafts(EntityTypeBuilder<DraftsRow> table)
+    internal static void ConfigureDrafts(
+        EntityTypeBuilder<DraftsRow> table,
+        bool includeRelationships = true)
     {
         table.ToTable("drafts", "control", definition =>
         {
@@ -162,22 +164,29 @@ internal static class ControlMappings
             .HasColumnOrder(11)
             .HasDefaultValueSql("clock_timestamp()");
 
-        table.HasOne<ProjectsRow>().WithMany()
-            .HasForeignKey(row => new { row.Org, row.Project })
-            .OnDelete(DeleteBehavior.NoAction)
-            .HasConstraintName("drafts_org_project_fkey");
-
-        table.HasOne<DeploymentsRow>().WithMany()
-            .HasForeignKey(row => new { row.Org, row.Project, row.PublishedDeployment })
-            .OnDelete(DeleteBehavior.NoAction)
-            .HasConstraintName("drafts_org_project_published_deployment_fkey");
-
         table.HasIndex(row => new { row.Org, row.Project, row.Kind, row.UpdatedAt, row.Id })
             .HasDatabaseName("drafts_list")
             .IsDescending(false, false, false, true, false);
+
+        if (includeRelationships)
+        {
+            table.HasOne<ProjectsRow>()
+                .WithMany()
+                .HasForeignKey(row => new { row.Org, row.Project })
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("drafts_org_project_fkey");
+
+            table.HasOne<DeploymentsRow>()
+                .WithMany()
+                .HasForeignKey(row => new { row.Org, row.Project, row.PublishedDeployment })
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("drafts_org_project_published_deployment_fkey");
+        }
     }
 
-    private static void ConfigureOrgMembers(EntityTypeBuilder<OrgMembersRow> table)
+    internal static void ConfigureOrgMembers(
+        EntityTypeBuilder<OrgMembersRow> table,
+        bool includeRelationships = true)
     {
         table.ToTable("org_members", "control", definition =>
         {
@@ -204,16 +213,19 @@ internal static class ControlMappings
             .HasColumnType("text")
             .HasColumnOrder(3);
 
-        table.HasOne<OrganizationsRow>().WithMany()
-            .HasForeignKey(row => row.Org)
-            .OnDelete(DeleteBehavior.NoAction)
-            .HasConstraintName("org_members_org_fkey");
+        if (includeRelationships)
+        {
+            table.HasOne<OrganizationsRow>().WithMany()
+                .HasForeignKey(row => row.Org)
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("org_members_org_fkey");
 
-        table.HasIndex(row => new { row.Subject, row.Org })
-            .HasDatabaseName("org_member_subject");
+            table.HasIndex(row => new { row.Subject, row.Org })
+                .HasDatabaseName("org_member_subject");
+        }
     }
 
-    private static void ConfigureOrganizations(EntityTypeBuilder<OrganizationsRow> table)
+    internal static void ConfigureOrganizations(EntityTypeBuilder<OrganizationsRow> table)
     {
         table.ToTable("organizations", "control", definition =>
         {
@@ -241,7 +253,9 @@ internal static class ControlMappings
             .HasDefaultValueSql("clock_timestamp()");
     }
 
-    private static void ConfigureProjectDirectory(EntityTypeBuilder<ProjectDirectoryRow> table)
+    internal static void ConfigureProjectDirectory(
+        EntityTypeBuilder<ProjectDirectoryRow> table,
+        bool includeRelationships = true)
     {
         table.ToTable("project_directory", "control", definition =>
         {
@@ -271,18 +285,23 @@ internal static class ControlMappings
             .HasColumnOrder(4)
             .HasDefaultValueSql("clock_timestamp()");
 
-        table.HasOne<OrganizationsRow>().WithMany()
-            .HasForeignKey(row => row.Org)
-            .OnDelete(DeleteBehavior.NoAction)
-            .HasConstraintName("project_directory_org_fkey");
+        if (includeRelationships)
+        {
+            table.HasOne<OrganizationsRow>().WithMany()
+                .HasForeignKey(row => row.Org)
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("project_directory_org_fkey");
 
-        table.HasOne<ProjectsRow>().WithMany()
-            .HasForeignKey(row => new { row.Org, row.Project })
-            .OnDelete(DeleteBehavior.NoAction)
-            .HasConstraintName("project_directory_org_project_fkey");
+            table.HasOne<ProjectsRow>().WithMany()
+                .HasForeignKey(row => new { row.Org, row.Project })
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("project_directory_org_project_fkey");
+        }
     }
 
-    private static void ConfigureProjectMembers(EntityTypeBuilder<ProjectMembersRow> table)
+    internal static void ConfigureProjectMembers(
+        EntityTypeBuilder<ProjectMembersRow> table,
+        bool includeRelationships = true)
     {
         table.ToTable("project_members", "control", definition =>
         {
@@ -314,16 +333,21 @@ internal static class ControlMappings
             .HasColumnType("text")
             .HasColumnOrder(4);
 
-        table.HasOne<ProjectDirectoryRow>().WithMany()
-            .HasForeignKey(row => new { row.Org, row.Project })
-            .OnDelete(DeleteBehavior.NoAction)
-            .HasConstraintName("project_members_org_project_fkey");
+        if (includeRelationships)
+        {
+            table.HasOne<ProjectDirectoryRow>().WithMany()
+                .HasForeignKey(row => new { row.Org, row.Project })
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("project_members_org_project_fkey");
 
-        table.HasIndex(row => new { row.Subject, row.Org, row.Project })
-            .HasDatabaseName("project_member_subject");
+            table.HasIndex(row => new { row.Subject, row.Org, row.Project })
+                .HasDatabaseName("project_member_subject");
+        }
     }
 
-    private static void ConfigureProjectRoles(EntityTypeBuilder<ProjectRolesRow> table)
+    internal static void ConfigureProjectRoles(
+        EntityTypeBuilder<ProjectRolesRow> table,
+        bool includeRelationships = true)
     {
         table.ToTable("project_roles", "control", definition =>
         {
@@ -366,13 +390,18 @@ internal static class ControlMappings
             .HasColumnOrder(6)
             .HasDefaultValueSql("1");
 
-        table.HasOne<ProjectDirectoryRow>().WithMany()
-            .HasForeignKey(row => new { row.Org, row.Project })
-            .OnDelete(DeleteBehavior.NoAction)
-            .HasConstraintName("project_roles_org_project_fkey");
+        if (includeRelationships)
+        {
+            table.HasOne<ProjectDirectoryRow>().WithMany()
+                .HasForeignKey(row => new { row.Org, row.Project })
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("project_roles_org_project_fkey");
+        }
     }
 
-    private static void ConfigureRoleBindings(EntityTypeBuilder<RoleBindingsRow> table)
+    internal static void ConfigureRoleBindings(
+        EntityTypeBuilder<RoleBindingsRow> table,
+        bool includeRelationships = true)
     {
         table.ToTable("role_bindings", "control", definition =>
         {
@@ -402,16 +431,21 @@ internal static class ControlMappings
             .HasColumnType("uuid")
             .HasColumnOrder(4);
 
-        table.HasOne<ProjectRolesRow>().WithMany()
-            .HasForeignKey(row => new { row.Org, row.Project, row.RoleId })
-            .OnDelete(DeleteBehavior.NoAction)
-            .HasConstraintName("role_bindings_org_project_role_id_fkey");
+        if (includeRelationships)
+        {
+            table.HasOne<ProjectRolesRow>().WithMany()
+                .HasForeignKey(row => new { row.Org, row.Project, row.RoleId })
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("role_bindings_org_project_role_id_fkey");
 
-        table.HasIndex(row => new { row.Subject, row.Org, row.Project })
-            .HasDatabaseName("custom_role_subject");
+            table.HasIndex(row => new { row.Subject, row.Org, row.Project })
+                .HasDatabaseName("custom_role_subject");
+        }
     }
 
-    private static void ConfigureServiceAccounts(EntityTypeBuilder<ServiceAccountsRow> table)
+    internal static void ConfigureServiceAccounts(
+        EntityTypeBuilder<ServiceAccountsRow> table,
+        bool includeRelationships = true)
     {
         table.ToTable("service_accounts", "control", definition =>
         {
@@ -467,9 +501,12 @@ internal static class ControlMappings
             .HasColumnType("timestamp with time zone")
             .HasColumnOrder(9);
 
-        table.HasOne<ProjectRolesRow>().WithMany()
-            .HasForeignKey(row => new { row.Org, row.Project, row.RoleId })
-            .OnDelete(DeleteBehavior.NoAction)
-            .HasConstraintName("service_accounts_org_project_role_id_fkey");
+        if (includeRelationships)
+        {
+            table.HasOne<ProjectRolesRow>().WithMany()
+                .HasForeignKey(row => new { row.Org, row.Project, row.RoleId })
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("service_accounts_org_project_role_id_fkey");
+        }
     }
 }

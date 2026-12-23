@@ -1,0 +1,66 @@
+<fieldset aria-label="HTTP task dependencies">
+  @let catalog = connections();
+  @switch (catalog.status) {
+    @case ('loading') { <wa-status-panel loadingLabel="Loading connections…" /> }
+    @case ('error') { <wa-status-panel [reason]="catalog.reason" (retry)="reload()" /> }
+    @case ('ready') {
+      <label>HTTP connection
+        <select #connectionsSelect (change)="selectConnection(catalog.value, connectionsSelect.value)">
+          <option value="" [selected]="!connection()">Choose a connection</option>
+          @for (row of catalog.value; track row.id) {
+            <option [value]="row.id" [selected]="connection()?.id === row.id">{{ row.name }}</option>
+          }
+        </select>
+      </label>
+      @if (!catalog.value.length) { <p>No HTTP connections on this page.</p> }
+      @if (connectionsOffset() || catalog.value.length === pageSize) {
+        <wa-page-controls [offset]="connectionsOffset()" [pageSize]="pageSize" [hasMore]="catalog.value.length === pageSize"
+          (change)="chooseConnection(null); connectionsOffset.set($event)" />
+      }
+    }
+  }
+  @if (connection(); as parent) {
+    @let page = versions();
+    @if (page && page.status === 'loading') { <wa-status-panel loadingLabel="Loading connection versions…" /> }
+    @if (page && page.status === 'error') { <wa-status-panel [reason]="page.reason" (retry)="reload()" /> }
+    @if (page && page.status === 'ready') {
+      <label>Task connection version
+        <select #versionsSelect (change)="selectVersion(page.value.versions, versionsSelect.value)">
+          <option value="" [selected]="!version()">Choose a connection version</option>
+          @for (row of page.value.versions; track row.versionId) {
+            <option [value]="row.versionId" [selected]="version()?.versionId === row.versionId">{{ parent.name }}@{{ row.version }}</option>
+          }
+        </select>
+      </label>
+      @if (versionsOffset() || page.value.hasMore) {
+        <wa-page-controls [offset]="versionsOffset()" [pageSize]="pageSize" [hasMore]="page.value.hasMore"
+          (change)="chooseVersion(null); versionsOffset.set($event)" />
+      }
+    }
+  }
+  @if (version(); as pinned) {
+    <p class="resource-id">Connection version ID <code>{{ pinned.versionId }}</code></p>
+    @let page = operations();
+    @if (page && page.status === 'loading') { <wa-status-panel loadingLabel="Loading operation versions…" /> }
+    @if (page && page.status === 'error') { <wa-status-panel [reason]="page.reason" (retry)="reload()" /> }
+    @if (page && page.status === 'ready') {
+      <label>Task operation version
+        <select #operationsSelect (change)="selectOperation(page.value.operations, operationsSelect.value)">
+          <option value="" [selected]="!operation()">Choose an operation version</option>
+          @for (row of page.value.operations; track row.versionId) {
+            <option [value]="row.versionId" [selected]="operation()?.versionId === row.versionId">{{ row.name }}@{{ row.version }}</option>
+          }
+        </select>
+      </label>
+      @if (!page.value.operations.length) { <p>No operation versions on this page.</p> }
+      @if (operationsOffset() || page.value.hasMore) {
+        <wa-page-controls [offset]="operationsOffset()" [pageSize]="pageSize" [hasMore]="page.value.hasMore"
+          (change)="operation.set(null); operationsOffset.set($event)" />
+      }
+    }
+  }
+  @if (operation(); as pinned) {
+    <p class="resource-id">Operation version ID <code>{{ pinned.versionId }}</code></p>
+    <button type="button" class="button" (click)="apply()">Use selected HTTP versions</button>
+  }
+</fieldset>

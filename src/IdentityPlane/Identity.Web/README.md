@@ -7,10 +7,12 @@ Identity.Api serves the Angular console at `/identity/` on the same origin as th
 From the repository root, set the disposable `WION_IDENTITY_DB_PASSWORD` and `WION_IDENTITY_SEED_PASSWORD` environment variables and run:
 
 ```sh
-docker compose -f compose.identity.yaml up -d --build --wait
+docker compose -p wion-identity-dev -f src/IdentityPlane/compose.identity.plane.yaml up -d --build --wait identity-api
 ```
 
-Open [the local console](http://127.0.0.1:8092/identity/) and sign in with the configured seed account. The default username is `admin`.
+Identity stores its data in `wion_identity` on the Compose PostgreSQL service
+at `postgres:5432`. Open [the local console](http://127.0.0.1:8092/identity/)
+and sign in with the configured seed account. The default username is `admin`. [Identity Plane configuration and tests](../README.md)
 
 For development against a host-run Identity.Api, build the UI before starting the API. Use Node 22.12 or newer in the 22.x line.
 

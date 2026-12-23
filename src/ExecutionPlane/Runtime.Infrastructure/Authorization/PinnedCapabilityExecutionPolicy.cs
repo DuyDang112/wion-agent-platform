@@ -16,7 +16,7 @@ public sealed class PinnedCapabilityExecutionPolicy(RunActivityAuthorizer author
         if (pin.IsSuccess && pin.Value.Manifest.Plan is { } plan)
         {
             var node = DynamicExecution.Node(plan, scope.StepKey);
-            return node?.Type == (model ? "agent" : "tool") &&
+            return node is not null && (model ? node.Type == "agent" : node.InvokesTool) &&
                 capabilityVersionId == (model ? pin.Value.ForStep(scope.StepKey).Manifest.ModelVersionId : node.CapabilityVersionId)
                 ? Result<Unit>.Success(default) : RuntimeErrors.Fail<Unit>("execution_policy_denied", ErrorKind.Forbidden);
         }

@@ -16,9 +16,6 @@ public sealed class WorkflowBuilder(string name, int version, string schema, str
         return this;
     }
 
-    public WorkflowBuilder Activity(string id, string uses, string input, string next) =>
-        Add(new() { Id = id, Type = "activity", Uses = uses, InputFrom = input, Next = next });
-
     public WorkflowBuilder Task(string id, string uses, string input, string next, string? approval = null) =>
         Add(new() { Id = id, Type = "task", Uses = uses, InputFrom = input, Next = next, MutationApproval = approval });
 
@@ -30,12 +27,6 @@ public sealed class WorkflowBuilder(string name, int version, string schema, str
 
     public WorkflowBuilder AgentWithMemory(string id, string uses, string input, string next, params string[] memoryFrom) =>
         Add(new() { Id = id, Type = "agent", Uses = uses, InputFrom = input, Next = next, MemoryFrom = memoryFrom });
-
-    public WorkflowBuilder Tool(string id, string uses, string input, string next) =>
-        Add(new() { Id = id, Type = "tool", Uses = uses, InputFrom = input, Next = next });
- 
-    public WorkflowBuilder MutationTool(string id, string uses, string input, string next, string approval) =>
-        Add(new() { Id = id, Type = "tool", Uses = uses, InputFrom = input, Next = next, MutationApproval = approval }); 
 
     public WorkflowBuilder Switch(string id, string input, string field,
         string @default, params BranchDefinition[] cases) =>

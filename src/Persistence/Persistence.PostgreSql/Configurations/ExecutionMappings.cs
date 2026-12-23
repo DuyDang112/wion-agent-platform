@@ -283,7 +283,9 @@ internal static class ExecutionMappings
             .HasConstraintName("artifacts_org_project_run_id_fkey");
     }
 
-    private static void ConfigureKnowledgeAccess(EntityTypeBuilder<KnowledgeAccessRow> table)
+    internal static void ConfigureKnowledgeAccess(
+        EntityTypeBuilder<KnowledgeAccessRow> table,
+        bool includeRelationships = true)
     {
         table.ToTable("knowledge_access", "execution");
         table.HasKey(row => new { row.Org, row.Project, row.DeploymentId, row.DocumentVersion })
@@ -319,15 +321,18 @@ internal static class ExecutionMappings
             .HasColumnOrder(6)
             .HasDefaultValueSql("true");
 
-        table.HasOne<DeploymentsRow>().WithMany()
-            .HasForeignKey(row => new { row.Org, row.Project, row.DeploymentId })
-            .OnDelete(DeleteBehavior.NoAction)
-            .HasConstraintName("knowledge_access_org_project_deployment_id_fkey");
+        if (includeRelationships)
+        {
+            table.HasOne<DeploymentsRow>().WithMany()
+                .HasForeignKey(row => new { row.Org, row.Project, row.DeploymentId })
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("knowledge_access_org_project_deployment_id_fkey");
 
-        table.HasOne<PublishedVersionsRow>().WithMany()
-            .HasForeignKey(row => new { row.Org, row.Project, row.DocumentVersion })
-            .OnDelete(DeleteBehavior.NoAction)
-            .HasConstraintName("knowledge_access_org_project_document_version_fkey");
+            table.HasOne<PublishedVersionsRow>().WithMany()
+                .HasForeignKey(row => new { row.Org, row.Project, row.DocumentVersion })
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("knowledge_access_org_project_document_version_fkey");
+        }
     }
 
     private static void ConfigureOutbox(EntityTypeBuilder<OutboxRow> table)

@@ -1,47 +1,31 @@
-# Development-only identity stack. Issuer is browser-accessible loopback.
-# Run the Control Plane on the host to exercise HTTP OIDC; use HTTPS for containers/production.
+# Compatibility overlay for local, ERP and Control Console Compose projects.
 name: wionagent-identity-dev
 services:
-  identity-db:
-    image: postgres:17.4
-    environment:
-      POSTGRES_DB: wion_identity
-      POSTGRES_USER: wion_identity
-      POSTGRES_PASSWORD: "${WION_IDENTITY_DB_PASSWORD:?Set disposable identity DB password}"
-    ports: ["127.0.0.1:55435:5432"]
-    volumes:
-      - identity-db:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U wion_identity -d wion_identity"]
-      interval: 2s
-      timeout: 3s
-      retries: 20
+  postgres:
+    extends:
+      file: compose.infrastructure.yaml
+      service: postgres
+  identity-database:
+    extends:
+      file: src/IdentityPlane/compose.identity.services.yaml
+      service: identity-database
+  identity-migrations:
+    extends:
+      file: src/IdentityPlane/compose.identity.services.yaml
+      service: identity-migrations
+  identity-grants:
+    extends:
+      file: src/IdentityPlane/compose.identity.services.yaml
+      service: identity-grants
+  identity-provision:
+    extends:
+      file: src/IdentityPlane/compose.identity.services.yaml
+      service: identity-provision
   identity-api:
-    build:
-      context: .
-      target: identity
-    environment:
-      ASPNETCORE_URLS: "http://0.0.0.0:8080"
-      WION_IDENTITY_CONNECTION: "Host=identity-db;Database=wion_identity;Username=wion_identity;Password=${WION_IDENTITY_DB_PASSWORD}"
-      WION_IDENTITY_ISSUER: "http://127.0.0.1:8092/"
-      WION_IDENTITY_REDIRECT_URI: "http://127.0.0.1:8091/callback"
-      WION_IDENTITY_DEVELOPMENT: "true"
-      WION_IDENTITY_BOOTSTRAP: "true"
-      WION_IDENTITY_SEED_SUBJECT: "${WION_IDENTITY_SEED_SUBJECT:-local:platform-admin}"
-      WION_IDENTITY_SEED_USERNAME: "${WION_IDENTITY_SEED_USERNAME:-admin}"
-      WION_IDENTITY_SEED_PASSWORD: "${WION_IDENTITY_SEED_PASSWORD:?Set disposable identity user password}"
-      WION_IDENTITY_ADMIN_SUBJECTS: "${WION_IDENTITY_SEED_SUBJECT:-local:platform-admin}"
-      WION_IDENTITY_RESOURCE_CLIENT_ID: "wionagent-erp"
-      WION_IDENTITY_RESOURCE_CLIENT_SECRET: "${WION_ERP_INTROSPECTION_SECRET:-local-only-erp-introspection-secret-01}"
-      WION_IDENTITY_API_INTROSPECTION_SECRET: "${WION_API_INTROSPECTION_SECRET:-local-only-api-introspection-secret-01}"
-      WION_IDENTITY_MCP_CLIENTS_JSON: "${WION_IDENTITY_MCP_CLIENTS_JSON:-[]}"
-      WION_IDENTITY_TEST_MCP_SECRET: "${WION_IDENTITY_TEST_MCP_SECRET:-}"
-    ports: ["127.0.0.1:8092:8080"]
-    volumes:
-      - identity-keys:/home/app/.dotnet
-    depends_on:
-      identity-db:
-        condition: service_healthy
+    extends:
+      file: src/IdentityPlane/compose.identity.services.yaml
+      service: identity-api
+    ports: ["127.0.0.1:${WION_IDENTITY_PORT:-8092}:8080"]
 volumes:
-  identity-db:
+  postgres-data:
   identity-keys:

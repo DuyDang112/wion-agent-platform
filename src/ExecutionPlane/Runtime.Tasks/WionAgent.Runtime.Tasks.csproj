@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <ProjectReference Include="../../SDK/Business.Sdk/WionAgent.Business.Sdk.csproj" />
     <ProjectReference Include="../Runtime.Abstractions/WionAgent.Runtime.Abstractions.csproj" />
     <ProjectReference Include="../../Workflow/Workflow.Definitions/WionAgent.Workflow.Definitions.csproj" />
   </ItemGroup>

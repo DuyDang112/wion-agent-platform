@@ -1,35 +1,31 @@
 # Execution.Task.Worker
 
-Runs the existing Temporal workflow interpreter, trusted business activities
-and governed connectors. Each logical pool uses its own worker credential,
-assignment discovery and queue. The process shares one database data source
-and one Temporal client. Durable Dispatch runs independently.
+Task Worker uses `WION_TASK_TOKEN` to discover project assignments and bind
+activity leases. A workflow/control poller serves `wionagent.workflow.v4`
+and a task execution poller serves `wionagent.task.v1` for each assignment.
+All task kinds execute through `wionagent.execute-task.v1`. The pinned
+`TaskKind` selects the adapter.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `WION_TASK_POOLS` | `workflow,activity,tool` | Comma-separated logical pools enabled in this process |
-| `WION_TASK_PROJECT_SLOTS` | 8 | Activity slots per assigned project per pool, and workflow-task slots per workflow project |
-| `WION_TASK_WORKFLOW_SLOTS` | 512 | Maximum workflow-task slots per process |
-| `WION_TASK_CONTROL_SLOTS` | 512 | Maximum workflow control-activity slots per process |
-| `WION_TASK_ACTIVITY_SLOTS` | 512 | Maximum business activity slots per process |
-| `WION_TASK_TOOL_SLOTS` | 512 | Maximum connector activity slots per process |
+| `WION_TASK_QUEUES` | `all` | Use `execution` with the split Workflow Worker during a staged rollout or rollback |
+| `WION_TASK_PROJECT_SLOTS` | 8 | Per-project task execution slots |
+| `WION_WORKFLOW_PROJECT_SLOTS` | `WION_TASK_PROJECT_SLOTS` | Per-project workflow-task slots and per-project control-activity slots |
+| `WION_TASK_EXECUTION_SLOTS` | 512 | Process-wide task execution slot budget |
+| `WION_TASK_WORKFLOW_SLOTS` | 512 | Process-wide workflow-task slot budget |
+| `WION_TASK_CONTROL_SLOTS` | 512 | Process-wide control-activity slot budget |
 
-Each pool allocates fixed slots per project before polling. If capacity or shard
-configuration cannot cover all discovered assignments, that pool stops polling and
-reports unavailable. The database discovery limit remains 64 projects per pool
-per shard. Size both slot limits and database connection capacity for each deployment.
-The optional readiness probe requires all enabled pools to be healthy with active
-assignments. Scrape metrics expose per-pool assignment counts and readiness under
-the fixed labels `workflow`, `activity` and `tool`.
+Each budget divided by its per-project slot count bounds the assigned projects
+the host can serve. The combined host uses the smallest of the three bounds.
+Database discovery caps a shard at 64 projects. Pollers reserve slots per
+queue. The process shares a Temporal client and a PostgreSQL connection pool,
+so size database and CPU capacity for the combined workload.
 
-Set `WION_WORKFLOW_TOKEN`, `WION_ACTIVITY_TOKEN` and `WION_TOOL_TOKEN` only
-for their enabled pools. A process can access the credentials for every pool it
-hosts. To isolate mutation-enabled tools, deploy one Task Worker profile with
-`WION_TASK_POOLS=workflow,activity` and another with `WION_TASK_POOLS=tool`.
-The tool profile also requires explicit worker and project mutation opt-in for
-approved mutations. See [HTTP and legacy module configuration](../../../../docs/V2.3.md#http-configuration).
+The `task` pool readiness and assignment gauges count each project once,
+with all enabled pollers required. SIGTERM stops polling and gives in-flight
+activities up to 30 seconds to finish before requesting cancellation.
 
-For upgrade and rollback, stop admissions, drain active workflows, and stop all
-prior execution workers before starting the replacement pollers. Keep the existing
-database, Temporal namespace and shard configuration. See the
-[v2.3 rollout and rollback procedure](../../../../docs/V2.3.md#upgrade-and-rollback).
+Configure [HTTP and MCP policies](../../../../docs/V2.3.md#http-configuration) for
+external tasks. Follow the
+[Task Worker rollout and rollback](../../../../docs/V2.3.md#task-worker-rollout-and-rollback)
+when replacing split hosts.

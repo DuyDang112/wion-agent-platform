@@ -1,0 +1,21 @@
+services:
+  platform-provisioning:
+    build:
+      context: ../..
+      target: platform-provisioning
+    image: wionagent/platform-provisioning:local
+    depends_on:
+      database-migrations:
+        condition: service_completed_successfully
+    restart: "no"
+    environment:
+      WION_WORKER_SHARD_COUNT: "${WION_WORKER_SHARD_COUNT:-1}"
+      WION_BOOTSTRAP_LOCAL_MEMBERS: "${WION_BOOTSTRAP_LOCAL_MEMBERS:-true}"
+      WION_ORG_ID: "${WION_ORG_ID:-10000000-0000-4000-8000-000000000001}"
+      WION_PROJECT_ID: "${WION_PROJECT_ID:-10000000-0000-4000-8000-000000000002}"
+      WION_BOOTSTRAP_ADMIN_SUBJECT: "${WION_BOOTSTRAP_ADMIN_SUBJECT:-}"
+      WION_ADMIN_CONNECTION: "Host=postgres;Port=5432;Database=${WION_INFRA_DATABASE:-wionagent};Username=wion;Password=${WION_INFRA_POSTGRES_PASSWORD:-wion-local-only}"
+      WION_AGENT_TOKEN: "${WION_AGENT_TOKEN:-local-agent-token-change-me-01}"
+      WION_TASK_TOKEN: "${WION_TASK_TOKEN:-local-task-token-change-me-01}"
+      WION_OPERATOR_TOKEN: "${WION_OPERATOR_TOKEN:-local-operator-token-change-me-01}"
+      WION_DISPATCH_TOKEN: "${WION_DISPATCH_TOKEN:-local-dispatch-token-change-me-01}"

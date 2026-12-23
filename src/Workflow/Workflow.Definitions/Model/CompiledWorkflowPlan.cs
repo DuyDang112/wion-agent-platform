@@ -9,37 +9,72 @@ namespace WionAgent.Workflow.Definitions;
 public sealed record CompiledWorkflowPlan(
     string CompilerVersion, string Name, int Version, Guid WorkflowVersionId,
     string Entrypoint, string InputSchema, int MaxModelCalls, decimal MaxCostUsd,
-    CompiledNode[] Nodes);
+    CompiledNode[] Nodes)
+{
+    public const string CurrentVersion = "dag-v5";
+}
 
 public sealed record CompiledNode(
     string Id, string Type, string InputFrom, Guid? CapabilityVersionId,
     string? CapabilityDigest, string? Next, string? Field, BranchDefinition[] Cases,
     string? Default, string? Outcome, int TimeoutSeconds, int MaxAttempts)
 {
-    // Omit new members for byte-compatible v1.3 plan hashes.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string[]? Branches { get; init; }
+    public string[]? Branches
+    {
+        get; init;
+    }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public FieldMapping[]? Mappings { get; init; }
+    public FieldMapping[]? Mappings
+    {
+        get; init;
+    }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? OutputSchema { get; init; }
+    public string? OutputSchema
+    {
+        get; init;
+    }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public int? ApprovalTimeoutSeconds { get; init; }
+    public int? ApprovalTimeoutSeconds
+    {
+        get; init;
+    }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? MutationApproval { get; init; }
+    public string? MutationApproval
+    {
+        get; init;
+    }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string[]? MemoryFrom { get; init; }
+    public string[]? MemoryFrom
+    {
+        get; init;
+    }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
-    public bool ConversationMemory { get; init; }
+    public bool ConversationMemory
+    {
+        get; init;
+    }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Guid? FunctionVersionId { get; init; }
+    public Guid? FunctionVersionId
+    {
+        get; init;
+    }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? FunctionDigest { get; init; }
+    public string? FunctionDigest
+    {
+        get; init;
+    }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public TaskKind? TaskKind { get; init; }
+    public TaskKind? TaskKind
+    {
+        get; init;
+    }
     [JsonIgnore]
     public bool ProducesOutput => IsExecutable || Type is "map" or "join";
-    public bool IsExecutable => Type is "activity" or "agent" or "tool";
+    public bool IsExecutable => Type is "agent" or "task";
+    [JsonIgnore]
+    public bool InvokesTool => Type == "task" && TaskKind is
+        (Definitions.TaskKind.Http or Definitions.TaskKind.Mcp or Definitions.TaskKind.RegisteredTool);
 }
 
 public static class DefinitionContent

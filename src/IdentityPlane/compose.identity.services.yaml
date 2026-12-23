@@ -1,0 +1,102 @@
+x-identity-owner: &identity-owner
+  PGPASSWORD: "${WION_IDENTITY_DB_PASSWORD:-wion-identity-owner-local}"
+
+x-identity-runtime: &identity-runtime
+  WION_IDENTITY_CONNECTION: "Host=postgres;Port=5432;Database=wion_identity;Username=wion_identity_runtime"
+  PGPASSWORD: "${WION_IDENTITY_RUNTIME_DB_PASSWORD:-wion-identity-runtime-local}"
+  WION_IDENTITY_DEVELOPMENT: "true"
+  WION_IDENTITY_DATA_PROTECTION_PATH: /home/app/.dotnet/DataProtection-Keys
+  WION_IDENTITY_ISSUER: "http://127.0.0.1:${WION_IDENTITY_PORT:-8092}/"
+  WION_IDENTITY_REDIRECT_URI: "${WION_IDENTITY_REDIRECT_URI:-http://127.0.0.1:8091/callback}"
+  WION_IDENTITY_MCP_CLIENTS_JSON: "${WION_IDENTITY_MCP_CLIENTS_JSON:-[]}"
+
+x-identity-job: &identity-job
+  build:
+    context: ../..
+    target: identity-job
+  restart: "no"
+
+services:
+  identity-database:
+    image: postgres:17.4
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: "${WION_INFRA_POSTGRES_PASSWORD:-wion-local-only}"
+      WION_IDENTITY_DB_PASSWORD: "${WION_IDENTITY_DB_PASSWORD:-wion-identity-owner-local}"
+      WION_IDENTITY_RUNTIME_DB_PASSWORD: "${WION_IDENTITY_RUNTIME_DB_PASSWORD:-wion-identity-runtime-local}"
+    volumes:
+      - ../../deploy/postgres/provisioning/local-identity-database.sql:/provision/database.sql:ro
+    command: ["psql", "-X", "-h", "postgres", "-U", "wion", "-d", "postgres", "-f", "/provision/database.sql"]
+    restart: "no"
+
+  identity-migrations:
+    <<: *identity-job
+    depends_on:
+      identity-database:
+        condition: service_completed_successfully
+    environment:
+      <<: *identity-owner
+      WION_IDENTITY_CONNECTION: "Host=postgres;Port=5432;Database=wion_identity;Username=wion_identity"
+    command: ["--migrate"]
+
+  identity-grants:
+    image: postgres:17.4
+    depends_on:
+      identity-migrations:
+        condition: service_completed_successfully
+    environment: *identity-owner
+    volumes:
+      - ../../deploy/postgres/provisioning/local-identity-runtime-grants.sql:/provision/runtime-grants.sql:ro
+    command: ["psql", "-X", "-h", "postgres", "-U", "wion_identity", "-d", "wion_identity", "-f", "/provision/runtime-grants.sql"]
+    restart: "no"
+
+  identity-provision:
+    <<: *identity-job
+    depends_on:
+      identity-grants:
+        condition: service_completed_successfully
+    environment:
+      <<: *identity-runtime
+      WION_IDENTITY_SEED_SUBJECT: "${WION_IDENTITY_SEED_SUBJECT:-local:platform-admin}"
+      WION_IDENTITY_SEED_USERNAME: "${WION_IDENTITY_SEED_USERNAME:-admin}"
+      WION_IDENTITY_SEED_PASSWORD: "${WION_IDENTITY_SEED_PASSWORD:-WionAgent-Local-Demo1!}"
+      WION_IDENTITY_RESOURCE_CLIENT_ID: "wionagent-erp"
+      WION_IDENTITY_RESOURCE_CLIENT_SECRET: "${WION_ERP_INTROSPECTION_SECRET:-local-only-erp-introspection-secret-01}"
+      WION_IDENTITY_API_INTROSPECTION_SECRET: "${WION_API_INTROSPECTION_SECRET:-local-only-api-introspection-secret-01}"
+      WION_IDENTITY_TEST_MCP_SECRET: "${WION_IDENTITY_TEST_MCP_SECRET:-}"
+    volumes:
+      - identity-keys:/home/app/.dotnet
+    command: ["--provision"]
+
+  identity-api:
+    build:
+      context: ../..
+      target: identity
+    depends_on:
+      identity-provision:
+        condition: service_completed_successfully
+    environment:
+      <<: *identity-runtime
+      ASPNETCORE_URLS: "http://0.0.0.0:8080"
+      WION_IDENTITY_BOOTSTRAP: "false"
+      WION_IDENTITY_ADMIN_SUBJECTS: "${WION_IDENTITY_ADMIN_SUBJECTS:-${WION_IDENTITY_SEED_SUBJECT:-local:platform-admin}}"
+    volumes:
+      - identity-keys:/home/app/.dotnet
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -ec
+        - |
+          exec 3<>/dev/tcp/127.0.0.1/8080
+          printf 'GET /.well-known/openid-configuration HTTP/1.1\r\nHost: localhost:8080\r\nConnection: close\r\n\r\n' >&3
+          read -r protocol status remainder <&3
+          [[ "$$status" == 200 ]]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  identity-keys:

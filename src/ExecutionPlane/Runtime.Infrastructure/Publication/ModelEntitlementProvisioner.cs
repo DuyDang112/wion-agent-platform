@@ -1,6 +1,5 @@
 using Npgsql;
 using WionAgent.BuildingBlocks.Domain;
-using WionAgent.Runtime.Abstractions.Execution;
 
 namespace WionAgent.Runtime.Infrastructure;
 
@@ -38,7 +37,7 @@ public static class ModelEntitlementProvisioner
     private static async Task ExecuteAsync(NpgsqlConnection c, NpgsqlTransaction tx, ProjectScope scope,
         string sql, bool includeReal, CancellationToken ct)
     {
-        Guid[] ids = includeReal ? [DefaultExecutionProfile.Model, DefaultExecutionProfile.RealModel] : [DefaultExecutionProfile.Model];
+        Guid[] ids = includeReal ? [BuiltInModelCatalog.MockVersionId, BuiltInModelCatalog.OpenAiVersionId] : [BuiltInModelCatalog.MockVersionId];
         foreach (var id in ids.Order())
             await ModelRegistry.LockAsync(c, tx, id, exclusive: false, ct);
         await using var cmd = Db.Command(c, tx, scope, Guid.Empty, sql, ("ids", ids));

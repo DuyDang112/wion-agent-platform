@@ -1,7 +1,7 @@
 using Npgsql;
 using WionAgent.Runtime.Infrastructure;
 
-namespace WionAgent.Execution.E2E.Tests.Infrastructure;
+namespace WionAgent.Execution.Tests.Infrastructure;
 
 public sealed partial class ExecutionFixture
 {
@@ -11,7 +11,7 @@ public sealed partial class ExecutionFixture
     {
         if (_sharedTokens is null)
         {
-            _sharedTokens = new[] { "workflow", "activity", "agent", "tool", "dispatch", "operator" }.ToDictionary(p => p, _ => Guid.NewGuid().ToString("N"));
+            _sharedTokens = new[] { "task", "agent", "dispatch", "operator" }.ToDictionary(p => p, _ => Guid.NewGuid().ToString("N"));
             await using var c = await _admin.OpenConnectionAsync();
             foreach (var (pool, token) in _sharedTokens)
             {
@@ -26,11 +26,11 @@ public sealed partial class ExecutionFixture
         try
         {
             if (workers)
-                foreach (var (host, pools) in new (string, string[])[]
+                foreach (var (host, pool) in new (string, string)[]
                 {
-                    ("Execution.Task", ["workflow", "activity", "tool"]),
-                    ("Execution.Agent", ["agent"]),
-                    ("DurableDispatch", ["dispatch"])
+                    ("Execution.Task", "task"),
+                    ("Execution.Agent", "agent"),
+                    ("DurableDispatch", "dispatch")
                 })
                 {
                     var env = new Dictionary<string, string>
@@ -48,8 +48,7 @@ public sealed partial class ExecutionFixture
                         ["WION_CONNECTOR_BASE_URL"] = _connectorOrigin!,
                         ["WION_ALLOW_LOCAL_HTTP"] = "true"
                     };
-                    foreach (var pool in pools)
-                        env["WION_" + pool.ToUpperInvariant() + "_TOKEN"] = _sharedTokens[pool];
+                    env["WION_" + pool.ToUpperInvariant() + "_TOKEN"] = _sharedTokens[pool];
                     processes.Add(new WorkerProcess(_root, host, _configuration, env, null));
                 }
             return new SharedPlatformHarness(api, processes);

@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../../../../BuildingBlocks/Infrastructure/WionAgent.BuildingBlocks.Infrastructure.csproj" />
+    <ProjectReference Include="../Deployment.Infrastructure/WionAgent.ControlPlane.Deployment.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

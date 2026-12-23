@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Runtime.Core/WionAgent.Runtime.Core.csproj" />
+    <ProjectReference Include="../../Runtime.Models/WionAgent.Runtime.Models.csproj" />
+    <ProjectReference Include="../../Runtime.Tools/WionAgent.Runtime.Tools.csproj" />
+    <ProjectReference Include="../../../Workflow/Workflow.Planning/WionAgent.Workflow.Planning.csproj" />
+    <ProjectReference Include="../../Runtime.Infrastructure/WionAgent.Runtime.Infrastructure.csproj" />
+    <ProjectReference Include="../../Runtime.MAF/WionAgent.Runtime.MAF.csproj" />
+    <ProjectReference Include="../../Runtime.Tasks/WionAgent.Runtime.Tasks.csproj" />
+    <ProjectReference Include="../../../SDK/Business.Sdk/WionAgent.Business.Sdk.csproj" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

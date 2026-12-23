@@ -1,0 +1,4 @@
+include:
+  - ../../compose.infrastructure.yaml
+  - ../../deploy/Platform.Provisioning/compose.yaml
+  - compose.execution.services.yaml

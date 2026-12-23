@@ -1,0 +1,118 @@
+@if (project(); as scope) {
+  <header class="page-hero">
+    <div><h1>Project roles</h1><p>{{ scope.access.project.name }}</p></div>
+    <span class="hero-icon"><wa-icon name="shield" [size]="38" /></span>
+  </header>
+  @if (!scope.access.admin) {
+    <wa-status-panel reason="denied" (retry)="reload()" />
+  } @else {
+    @if (error()) { <p class="notice danger" role="alert">{{ error() }}</p> }
+    @if (notice()) { <p class="notice success" role="status">{{ notice() }}</p> }
+    @if (role(); as draft) {
+      <form class="panel feature-card" aria-label="Custom role" (submit)="$event.preventDefault(); saveRole()">
+        <h2>{{ draft.revision ? 'Edit custom role' : 'Create custom role' }}</h2>
+        <fieldset [disabled]="busy()">
+          <label>Role name <input #name maxlength="128" required [value]="draft.name" (input)="setName(name.value)" /></label>
+          <fieldset class="permission-options">
+            <legend>Permissions</legend>
+            @for (permission of permissions; track permission) {
+              <label><input #option type="checkbox" [checked]="draft.permissions.includes(permission)"
+                (change)="toggle(permission, option.checked)" /> {{ permission }}</label>
+            }
+          </fieldset>
+        </fieldset>
+        @if (currentRole(); as current) {
+          <p>Saved revision {{ current.revision }} · {{ current.name }} · {{ current.permissions.join(', ') }}</p>
+        }
+        <div class="actions">
+          @if (currentRole()) {
+            <button class="button" type="button" [disabled]="busy()" (click)="useCurrentRevision()">Use saved revision</button>
+          } @else {
+            <button class="button primary" type="submit" [disabled]="busy()">Save custom role</button>
+          }
+          <button class="button subtle" type="button" [disabled]="busy()" (click)="close()">Cancel</button>
+        </div>
+      </form>
+    }
+    @if (binding(); as draft) {
+      <form class="panel feature-card" aria-label="Role binding" (submit)="$event.preventDefault(); saveBinding()">
+        <h2>{{ draft.remove ? 'Remove role binding' : 'Assign custom role' }}</h2>
+        @if (draft.remove) {
+          <p>Remove the custom role binding for <strong class="resource-id">{{ draft.subject }}</strong>?</p>
+        } @else {
+          <fieldset [disabled]="busy()">
+            <label>Subject <input #subject maxlength="256" required [readonly]="draft.existing"
+              [value]="draft.subject" (input)="setSubject(subject.value)" /></label>
+            <wa-custom-role-picker [project]="scope" [selection]="draft.roleId" (chosen)="selectRole($event)" />
+          </fieldset>
+        }
+        <div class="actions">
+          <button class="button primary" type="submit" [disabled]="busy() || (!draft.remove && !draft.roleId)">
+            {{ draft.remove ? 'Confirm unbind' : 'Save role binding' }}
+          </button>
+          <button class="button subtle" type="button" [disabled]="busy()" (click)="close()">Cancel</button>
+        </div>
+      </form>
+    }
+
+    <section class="panel feature-card" aria-labelledby="roles-title">
+      <h2 id="roles-title">Custom roles</h2>
+      @let roleState = roles.state();
+      @switch (roleState.status) {
+        @case ('loading') { <wa-status-panel loadingLabel="Loading custom roles…" /> }
+        @case ('error') { <wa-status-panel [reason]="roleState.reason" (retry)="reload()" /> }
+        @case ('ready') {
+          @if (!roleState.value.length) { <p>No custom roles on this page.</p> }
+          @if (roleState.value.length) {
+            <ul class="compact-list">
+              @for (entry of roleState.value.slice(0, roles.pageSize); track entry.id) {
+                <li>
+                  <div><strong>{{ entry.name }}</strong><small>{{ entry.permissions.join(', ') }} · Revision {{ entry.revision }}</small>
+                    <small class="mono">{{ entry.id }}</small></div>
+                  <button class="button" type="button" [disabled]="!!role() || !!binding() || busy()" (click)="editRole(entry)">Edit role</button>
+                </li>
+              }
+            </ul>
+          }
+          @if (roles.offset() > 0 || roleState.value.length > roles.pageSize) {
+            <wa-page-controls [offset]="roles.offset()" [pageSize]="roles.pageSize" [hasMore]="roleState.value.length > roles.pageSize"
+              (change)="roles.offset.set($event)" />
+          }
+          <button class="button" type="button" [disabled]="!!role() || !!binding() || busy()" (click)="editRole()">Create role</button>
+        }
+      }
+    </section>
+
+    <section class="panel feature-card" aria-labelledby="bindings-title">
+      <h2 id="bindings-title">Role bindings</h2>
+      @let bindingState = bindings.state();
+      @switch (bindingState.status) {
+        @case ('loading') { <wa-status-panel loadingLabel="Loading role bindings…" /> }
+        @case ('error') { <wa-status-panel [reason]="bindingState.reason" (retry)="reload()" /> }
+        @case ('ready') {
+          @if (!bindingState.value.length) { <p>No role bindings on this page.</p> }
+          @if (bindingState.value.length) {
+            <ul class="compact-list">
+              @for (entry of bindingState.value.slice(0, bindings.pageSize); track entry.subject) {
+                <li>
+                  <div><strong>{{ entry.subject }}</strong><small class="mono">{{ entry.roleId }}</small></div>
+                  <div class="actions">
+                    <button class="button" type="button" [disabled]="!!role() || !!binding() || busy()"
+                      (click)="editBinding(entry)">Change binding</button>
+                    <button class="button subtle" type="button" [disabled]="!!role() || !!binding() || busy()"
+                      (click)="editBinding(entry, true)">Unbind</button>
+                  </div>
+                </li>
+              }
+            </ul>
+          }
+          @if (bindings.offset() > 0 || bindingState.value.length > bindings.pageSize) {
+            <wa-page-controls [offset]="bindings.offset()" [pageSize]="bindings.pageSize"
+              [hasMore]="bindingState.value.length > bindings.pageSize" (change)="bindings.offset.set($event)" />
+          }
+          <button class="button" type="button" [disabled]="!!role() || !!binding() || busy()" (click)="editBinding()">Bind subject</button>
+        }
+      }
+    </section>
+  }
+}

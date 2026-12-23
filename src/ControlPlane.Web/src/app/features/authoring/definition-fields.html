@@ -1,0 +1,60 @@
+<section class="panel feature-card" aria-label="Definition fields">
+  <h2>Definition fields</h2>
+  @if (definition()) {
+    <div class="form-columns">
+      @for (field of fields(); track field.key) {
+        <ng-container [ngTemplateOutlet]="fieldControl" [ngTemplateOutletContext]="{ $implicit: field, path: [] }" />
+      }
+    </div>
+    @if (kind() === 'agent' && mayBrowse()) {
+      <button #browseModels class="button" type="button" [disabled]="!editable()" [attr.aria-expanded]="showAgentModels()"
+        (click)="showAgentModels.set(!showAgentModels())">Browse model versions</button>
+      @if (showAgentModels() && editable()) {
+        <wa-authoring-pin-picker [root]="root()" kind="model" (modelPicked)="pinAgentModel($event); browseModels.focus()" />
+      }
+    }
+    @if (kind() === 'workflow' && nodes().length) {
+      <label>Workflow node
+        <select aria-label="Workflow node" [value]="nodeIndex()" (change)="selectedNode.set(+$any($event.target).value)">
+          <option value="-1">Choose a node</option>
+          @for (node of nodes(); track $index) {
+            <option [value]="$index">{{ node?.id || 'Unnamed node' }} · {{ node?.type }}</option>
+          }
+        </select>
+      </label>
+      @if (nodeIndex() >= 0) {
+        <div class="form-columns">
+          @for (field of nodeFields; track field.key) {
+            <ng-container [ngTemplateOutlet]="fieldControl"
+              [ngTemplateOutletContext]="{ $implicit: field, path: ['nodes', nodeIndex()] }" />
+          }
+        </div>
+      }
+    }
+    @if (invalidField()) {
+      <p role="alert">{{ invalidField() }} requires a JSON number. JSON still contains the previous value.</p>
+    }
+  } @else { <p>Enter a valid JSON object to edit individual fields.</p> }
+</section>
+
+<ng-template #fieldControl let-field let-path="path">
+  <label>{{ field.label }}
+    @switch (field.type) {
+      @case ('boolean') {
+        <select [value]="value(field, path)" [disabled]="!editable()"
+          (change)="update(field, path, $any($event.target).value)">
+          <option value="">Default</option><option value="true">Yes</option><option value="false">No</option>
+        </select>
+      }
+      @case ('multiline') {
+        <textarea rows="4" [value]="value(field, path)" [readOnly]="!editable()"
+          (change)="update(field, path, $any($event.target).value)"></textarea>
+      }
+      @default {
+        <input [value]="value(field, path)" [readOnly]="!editable()" autocomplete="off"
+          [attr.inputmode]="field.type === 'integer' ? 'numeric' : field.type === 'decimal' ? 'decimal' : null"
+          (change)="update(field, path, $any($event.target).value)">
+      }
+    }
+  </label>
+</ng-template>

@@ -9,6 +9,7 @@ public static class PlatformModel
     {
         ControlMappings.Configure(model);
         ExecutionMappings.Configure(model);
+        ParallelActivationMapping.Configure(model);
         GovernanceMappings.Configure(model);
         FinOpsMappings.Configure(model);
         IntegrationsMappings.Configure(model);

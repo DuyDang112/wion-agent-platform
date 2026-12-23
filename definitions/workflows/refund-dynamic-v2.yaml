@@ -1,14 +1,14 @@
 apiVersion: wionagent.io/v1
 name: refund-dynamic
-version: 2
+version: 7
 entrypoint: lookup
 inputSchema: '{"type":"object","required":["orderId"],"properties":{"orderId":{"type":"string"}},"additionalProperties":false}'
 maxModelCalls: 1
 maxCostUsd: 1
 nodes:
   - id: lookup
-    type: tool
-    uses: orders.lookup-tool@1
+    type: task
+    uses: orders.lookup@1
     inputFrom: input
     next: advice
   - id: advice

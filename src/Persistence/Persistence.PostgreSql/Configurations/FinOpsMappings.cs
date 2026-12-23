@@ -14,7 +14,7 @@ internal static class FinOpsMappings
         ConfigureUsageLedger(model.Entity<UsageLedgerRow>());
     }
 
-    private static void ConfigureBudgetAccounts(EntityTypeBuilder<BudgetAccountsRow> table)
+    internal static void ConfigureBudgetAccounts(EntityTypeBuilder<BudgetAccountsRow> table)
     {
         table.ToTable("budget_accounts", "execution", definition =>
         {
@@ -185,7 +185,9 @@ internal static class FinOpsMappings
             .HasFilter("(accounting = ANY (ARRAY['reserved'::text, 'pending'::text]))");
     }
 
-    private static void ConfigureMonthlyBudgets(EntityTypeBuilder<MonthlyBudgetsRow> table)
+    internal static void ConfigureMonthlyBudgets(
+        EntityTypeBuilder<MonthlyBudgetsRow> table,
+        bool includeRelationships = true)
     {
         table.ToTable("monthly_budgets", "execution", definition =>
         {
@@ -248,10 +250,13 @@ internal static class FinOpsMappings
             .HasColumnOrder(8)
             .HasDefaultValueSql("1");
 
-        table.HasOne<BudgetAccountsRow>().WithMany()
-            .HasForeignKey(row => new { row.Org, row.Kind, row.Account })
-            .OnDelete(DeleteBehavior.NoAction)
-            .HasConstraintName("monthly_budgets_org_kind_account_fkey");
+        if (includeRelationships)
+        {
+            table.HasOne<BudgetAccountsRow>().WithMany()
+                .HasForeignKey(row => new { row.Org, row.Kind, row.Account })
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("monthly_budgets_org_kind_account_fkey");
+        }
     }
 
     private static void ConfigureUsageLedger(EntityTypeBuilder<UsageLedgerRow> table)

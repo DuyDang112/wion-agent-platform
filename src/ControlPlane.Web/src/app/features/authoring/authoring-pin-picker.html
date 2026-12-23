@@ -1,0 +1,31 @@
+@let result = list.state();
+<section [attr.aria-label]="kind() === 'agent' ? 'Agent draft picker' : 'Model version picker'">
+  @switch (result.status) {
+    @case ('loading') { <wa-status-panel loadingLabel="Loading choices…" /> }
+    @case ('error') { <wa-status-panel [reason]="result.reason" (retry)="list.reload()" /> }
+    @case ('ready') {
+      <ul class="compact-list">
+        @for (item of choices(); track item.id) {
+          <li>
+            <div>
+              <strong>{{ item.label }}</strong>
+              @if (item.kind === 'agent') {
+                <small>Revision {{ item.revision }} · {{ item.id }}</small>
+              } @else {
+                <small>{{ item.provider }} · {{ item.id }}</small>
+                <small>Price {{ item.priceId }}</small>
+              }
+            </div>
+            <button class="button" type="button" [attr.aria-label]="'Pin ' + item.label + ' ' + item.id"
+              (click)="pick(item)">Pin</button>
+          </li>
+        } @empty { <li>No eligible choices on this page.</li> }
+      </ul>
+      @if (list.offset() > 0 || result.value.length > list.pageSize) {
+        <wa-page-controls [offset]="list.offset()" [pageSize]="list.pageSize"
+          [hasMore]="result.value.length > list.pageSize" (change)="list.offset.set($event)" />
+      }
+      <button class="button subtle" type="button" (click)="list.reload()">Refresh choices</button>
+    }
+  }
+</section>

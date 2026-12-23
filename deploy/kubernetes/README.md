@@ -3,16 +3,17 @@
 agent-worker.example.yaml is a **template**, not a one-command production
 deployment. Use a private registry digest, precreated namespace/Secret and
 approved certs, resources, service identity and NetworkPolicy. Repeat for each
-shard. For the consolidated Task Worker, use the same template with a distinct
-name and labels, the task image, `WION_TASK_POOLS` and the tokens for each
-enabled pool. Keep the mutation-enabled tool deployment separate when process
-isolation is required. See the [Task Worker pool settings](../../src/ExecutionPlane/Workers/Execution.Task.Worker/README.md). Configure API
+shard. Deploy one Task Worker workload per shard with `WION_TASK_TOKEN` to
+serve workflow/control and task execution. Keep the Agent Worker and
+Durable Dispatch deployments separate. Restrict Task connector egress to
+Task Worker. See the
+[Task Worker settings](../../src/ExecutionPlane/Workers/Execution.Task.Worker/README.md). Configure API
 separately behind HTTPS/OIDC ingress. Use separately provisioned Temporal persistence and
 managed credentials for production.
 
-The [v2.3 guide](../../docs/V2.3.md#upgrade-and-rollback) describes the drain,
-execution migration and feature flag sequence. Configure the HTTP origin and
-token-route allowlists in the API and tool profile and limit that profile's
+The [rollout guide](../../docs/V2.3.md#task-worker-rollout-and-rollback) describes
+the staged cutover and split-host rollback. Configure the HTTP origin and
+token-route allowlists in the API and Task Worker and limit its
 egress to operator-approved origins.
 
 The Secret provides WION_CONNECTION (verified TLS), WION_AGENT_TOKEN,
@@ -32,7 +33,7 @@ See [operations and production readiness](../../docs/WIONAGENT.md#12-operations-
 cluster was available to apply or benchmark it.
 
 Run the [platform migration Job](database-migrations.example.yaml) with the
-reviewed migration image after role provisioning. Gate bootstrap and all
+reviewed migration image after role provisioning. Gate platform provisioning and all
 platform workload rollouts on successful Job completion. For existing volumes,
 run the explicit verify and adoption commands from the
 [database runbook](../postgres/README.md) during the maintenance window. The

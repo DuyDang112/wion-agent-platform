@@ -1,23 +1,17 @@
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.DataProtection;
-using Microsoft.EntityFrameworkCore;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
 namespace WionAgent.Identity.Api;
 
 internal static class IdentityRegistration
 {
-    internal static void AddIdentityPlane(this WebApplicationBuilder builder, IdentitySettings settings)
+    internal static void AddIdentityPlane(this WebApplicationBuilder builder, IdentitySettings settings, string connection)
     {
         var config = builder.Configuration;
-        var connection = config["WION_IDENTITY_CONNECTION"] ?? throw new InvalidOperationException("Dedicated identity database required.");
         builder.Services.AddSingleton(settings);
-        builder.Services.AddDbContext<IdentityDatabase>(options =>
-        {
-            options.UseNpgsql(connection);
-            options.UseOpenIddict();
-        });
+        builder.Services.AddDbContext<IdentityDatabase>(options => IdentityDatabase.Configure(options, connection));
         builder.Services.AddIdentity<IdentityUser, IdentityRole>(options =>
         {
             options.Lockout.AllowedForNewUsers = true;
@@ -30,7 +24,8 @@ internal static class IdentityRegistration
         {
             options.LoginPath = "/login";
             options.Cookie.Name = "__Host-wion-identity";
-            if (settings.Development) options.Cookie.Name = "wion-identity-dev";
+            if (settings.Development)
+                options.Cookie.Name = "wion-identity-dev";
             options.Cookie.HttpOnly = true;
             options.Cookie.SameSite = SameSiteMode.Lax;
             options.Cookie.SecurePolicy = settings.Development ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
@@ -39,11 +34,15 @@ internal static class IdentityRegistration
         });
         builder.Services.AddAntiforgery(o => o.Cookie.SecurePolicy =
             settings.Development ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always);
-        if (!settings.Development)
+        var dataProtectionPath = config["WION_IDENTITY_DATA_PROTECTION_PATH"];
+        if (dataProtectionPath is not null)
         {
-            var directory = config["WION_IDENTITY_DATA_PROTECTION_PATH"] ?? throw new InvalidOperationException("Persistent shared data protection key ring required.");
             builder.Services.AddDataProtection().SetApplicationName("WionAgent.Identity")
-                .PersistKeysToFileSystem(new DirectoryInfo(directory));
+                .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionPath));
+        }
+        else if (!settings.Development)
+        {
+            throw new InvalidOperationException("Persistent shared data protection key ring required.");
         }
         builder.Services.AddOpenIddict()
             .AddCore(o => o.DisableEntityCaching().UseEntityFrameworkCore().UseDbContext<IdentityDatabase>())
@@ -60,7 +59,8 @@ internal static class IdentityRegistration
                 o.AllowRefreshTokenFlow();
                 o.RegisterScopes(Scopes.OpenId, Scopes.Profile, Scopes.OfflineAccess, IdentitySettings.ApiScope);
                 o.RegisterScopes("mcp_erp_read");
-                foreach (var machineScope in settings.Machines.Values.Select(x => x.Scope).Distinct()) o.RegisterScopes(machineScope);
+                foreach (var machineScope in settings.Machines.Values.Select(x => x.Scope).Distinct())
+                    o.RegisterScopes(machineScope);
                 o.SetAccessTokenLifetime(TimeSpan.FromMinutes(5));
                 o.SetAuthorizationCodeLifetime(TimeSpan.FromMinutes(2));
                 o.SetRefreshTokenLifetime(TimeSpan.FromHours(8));
@@ -82,7 +82,8 @@ internal static class IdentityRegistration
                 }
                 var aspnet = o.UseAspNetCore().EnableAuthorizationEndpointPassthrough().EnableTokenEndpointPassthrough()
                     .EnableEndSessionEndpointPassthrough();
-                if (settings.Development && settings.Issuer.Scheme == "http") aspnet.DisableTransportSecurityRequirement();
+                if (settings.Development && settings.Issuer.Scheme == "http")
+                    aspnet.DisableTransportSecurityRequirement();
             })
             .AddValidation(o =>
             {

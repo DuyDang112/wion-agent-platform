@@ -1,108 +1,204 @@
 using Microsoft.Extensions.DependencyInjection;
-using WionAgent.Runtime.Abstractions.Operations;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Npgsql;
+using WionAgent.BuildingBlocks.Domain;
 using WionAgent.Runtime.Abstractions;
 using WionAgent.Runtime.Abstractions.Execution;
-using WionAgent.BuildingBlocks.Domain;
-using Npgsql;
-using Temporalio.Client;
+using WionAgent.Runtime.Abstractions.Operations;
 using WionAgent.Runtime.Infrastructure;
-using WionAgent.Runtime.Temporal;
+
 namespace WionAgent.DurableDispatch.Worker;
 
-// TODO(8): split hosts, instrument projection lag, add cluster throttling and operational alerts.
-/// <summary>Small bounded outbox + projection loop. Separate from deterministic workflow code.</summary>
-public sealed class DurableDispatchService(IServiceScopeFactory scopes, ILogger<DurableDispatchService> logger) : BackgroundService
+internal delegate Task<Func<IWorkflowAdmissionReader, IWorkflowEngine>> ConnectWorkflowEngines();
+
+/// <summary>
+/// Delivers ordered outbox commands and projects terminal state from mapped executions.
+/// </summary>
+public sealed class DurableDispatchService : BackgroundService
 {
+    private readonly IServiceScopeFactory _scopes;
+    private readonly ILogger<DurableDispatchService> _logger;
+    private readonly ConnectWorkflowEngines _connect;
+
+    public DurableDispatchService(
+        IServiceScopeFactory scopes,
+        ILogger<DurableDispatchService> logger) : this(scopes, logger, TemporalDispatchComposition.ConnectAsync)
+    {
+    }
+
+    internal DurableDispatchService(
+        IServiceScopeFactory scopes,
+        ILogger<DurableDispatchService> logger,
+        ConnectWorkflowEngines connect)
+    {
+        _scopes = scopes;
+        _logger = logger;
+        _connect = connect;
+    }
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
-                var client = await TemporalHost.ConnectAsync();
+                var createEngine = await _connect();
                 while (!stoppingToken.IsCancellationRequested)
                 {
-                    await using var discovery = scopes.CreateAsyncScope();
+                    await using var discovery = _scopes.CreateAsyncScope();
                     var identity = discovery.ServiceProvider.GetRequiredService<ExecutionHostIdentity>();
-                    var assignments = await identity.DiscoverAsync(discovery.ServiceProvider.GetRequiredService<NpgsqlDataSource>(), stoppingToken);
-                    await Parallel.ForEachAsync(assignments,
+                    var db = discovery.ServiceProvider.GetRequiredService<NpgsqlDataSource>();
+                    var assignments = await identity.DiscoverAsync(db, stoppingToken);
+                    await Parallel.ForEachAsync(
+                        assignments,
                         new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = stoppingToken },
-                        async (project, token) => await DispatchProjectAsync(client, project, token));
+                        async (project, token) => await DispatchProjectAsync(project, createEngine, token));
                     ExecutionTelemetry.CycleSucceeded(assignments.Length);
                     await Task.Delay(TimeSpan.FromSeconds(1), stoppingToken);
                 }
             }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                break;
+            }
             catch (Exception ex)
             {
-                ExecutionTelemetry.CycleFailed(); ExecutionTelemetry.Record("assignment_error");
-                logger.LogWarning("Dispatch loop deferred {Type}", ex.GetType().Name);
+                ExecutionTelemetry.CycleFailed();
+                ExecutionTelemetry.Record("assignment_error");
+                _logger.LogWarning("Dispatch loop deferred {Type}", ex.GetType().Name);
                 await Task.Delay(TimeSpan.FromSeconds(2), stoppingToken);
             }
         }
     }
 
-    private async Task DispatchProjectAsync(TemporalClient client, ProjectScope project, CancellationToken stoppingToken)
+    internal async Task DispatchProjectAsync(
+        ProjectScope project,
+        Func<IWorkflowAdmissionReader, IWorkflowEngine> createEngine,
+        CancellationToken stoppingToken)
     {
-        await using var scope = scopes.CreateAsyncScope();
+        await using var scope = _scopes.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<ProjectScopeSelection>().Bind(project);
         var outbox = scope.ServiceProvider.GetRequiredService<PostgresOutbox>();
-        var runs = scope.ServiceProvider.GetRequiredService<PostgresRunStore>();
-        var env = scope.ServiceProvider.GetRequiredService<ExecutionEnvironment>();
-        var engine = new TemporalWorkflowEngine(client, runs);
+        var admission = scope.ServiceProvider.GetRequiredService<IWorkflowAdmissionReader>();
+        var environment = scope.ServiceProvider.GetRequiredService<ExecutionEnvironment>();
+        var engine = createEngine(admission);
+
         for (var i = 0; i < 16; i++)
         {
             var lease = await outbox.ClaimAsync(stoppingToken);
-            if (lease is null) break;
-            if (lease.DeliveryExpired) { await outbox.RetryAsync(lease, "delivery_window_elapsed", stoppingToken); continue; }
-            try
+            if (lease is null)
             {
-                using var rpc = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
-                rpc.CancelAfter(TimeSpan.FromSeconds(10));
-                if (lease.Kind == "start")
+                break;
+            }
+
+            await DeliverAsync(outbox, admission, engine, environment.Scope, lease, stoppingToken);
+        }
+
+        await ProjectTerminalAsync(outbox, engine, environment.Scope, stoppingToken);
+    }
+
+    private async Task DeliverAsync(
+        PostgresOutbox outbox,
+        IWorkflowAdmissionReader admission,
+        IWorkflowEngine engine,
+        ProjectScope project,
+        OutboxLease lease,
+        CancellationToken stoppingToken)
+    {
+        if (lease.DeliveryExpired)
+        {
+            await outbox.RetryAsync(lease, "delivery_window_elapsed", stoppingToken);
+            return;
+        }
+
+        try
+        {
+            using var rpc = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+            rpc.CancelAfter(TimeSpan.FromSeconds(10));
+            if (lease.Kind == "start")
+            {
+                var admitted = await admission.GetAdmittedAsync(project, lease.RunId, rpc.Token)
+                    ?? throw new InvalidOperationException("admission_missing");
+                var sent = await engine.StartAsync(admitted.Start, rpc.Token);
+                if (sent.IsSuccess)
                 {
-                    var admitted = await runs.GetAdmittedAsync(env.Scope, lease.RunId, rpc.Token);
-                    if (admitted is null) throw new InvalidOperationException("admission_missing");
-                    var sent = await engine.StartAsync(admitted.Start, rpc.Token);
-                    if (!sent.IsSuccess) await outbox.RetryAsync(lease, sent.Error!.Code, stoppingToken);
-                    else await outbox.AckAsync(lease, sent.Value.TemporalRunId, stoppingToken);
-                }
-                else if (lease.Kind is "approval_signal" or "approval_update")
-                {
-                    var notice = await outbox.ReadApprovalNoticeAsync(lease, rpc.Token)
-                        ?? throw new InvalidOperationException("approval_notice_missing");
-                    var notified = await engine.NotifyApprovalAsync(env.Scope, lease.RunId, notice,
-                        lease.Kind == "approval_update", rpc.Token);
-                    if (notified.IsSuccess) await outbox.AckAsync(lease, null, stoppingToken);
-                    else await outbox.RetryAsync(lease, notified.Error!.Code, stoppingToken);
+                    await outbox.AckAsync(lease, sent.Value.TemporalRunId, stoppingToken);
                 }
                 else
                 {
-                    var canceled = await engine.RequestCancellationAsync(env.Scope, lease.RunId, lease.CommandId, rpc.Token);
-                    if (canceled.IsSuccess) await outbox.AckAsync(lease, null, stoppingToken);
-                    else await outbox.RetryAsync(lease, canceled.Error!.Code, stoppingToken);
+                    await outbox.RetryAsync(lease, sent.Error!.Code, stoppingToken);
                 }
+
+                return;
             }
-            catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
+
+            var delivery = await DeliverCommandAsync(outbox, engine, project, lease, rpc.Token);
+            if (delivery.IsSuccess)
             {
-                logger.LogWarning("Outbox deferred {Type}", ex.GetType().Name);
-                await outbox.RetryAsync(lease, ex.GetType().Name, stoppingToken);
+                await outbox.AckAsync(lease, null, stoppingToken);
+            }
+            else
+            {
+                await outbox.RetryAsync(lease, delivery.Error!.Code, stoppingToken);
             }
         }
-        foreach (var p in await outbox.CandidatesAsync(stoppingToken))
+        catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
+        {
+            _logger.LogWarning("Outbox deferred {Type}", ex.GetType().Name);
+            await outbox.RetryAsync(lease, ex.GetType().Name, stoppingToken);
+        }
+    }
+
+    private static async Task<Result<Unit>> DeliverCommandAsync(
+        PostgresOutbox outbox,
+        IWorkflowEngine engine,
+        ProjectScope project,
+        OutboxLease lease,
+        CancellationToken ct)
+    {
+        if (lease.Kind is "approval_signal" or "approval_update")
+        {
+            var notice = await outbox.ReadApprovalNoticeAsync(lease, ct)
+                ?? throw new InvalidOperationException("approval_notice_missing");
+            return await engine.NotifyApprovalAsync(
+                project,
+                lease.RunId,
+                notice,
+                lease.Kind == "approval_update",
+                ct);
+        }
+
+        return await engine.RequestCancellationAsync(project, lease.RunId, lease.CommandId, ct);
+    }
+
+    private async Task ProjectTerminalAsync(
+        PostgresOutbox outbox,
+        IWorkflowEngine engine,
+        ProjectScope project,
+        CancellationToken stoppingToken)
+    {
+        foreach (var candidate in await outbox.CandidatesAsync(stoppingToken))
         {
             try
             {
                 using var rpc = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
                 rpc.CancelAfter(TimeSpan.FromSeconds(5));
-                var read = await engine.InspectAsync(env.Scope, p.RunId, rpc.Token);
-                if (read.IsSuccess) await outbox.ObserveTerminalAsync(p, read.Value, rpc.Token);
-                else await outbox.MarkCheckedAsync(p, rpc.Token);
+                var observed = await engine.InspectAsync(project, candidate.RunId, rpc.Token);
+                if (observed.IsSuccess)
+                {
+                    await outbox.ObserveTerminalAsync(candidate, observed.Value, stoppingToken);
+                }
+                else
+                {
+                    await outbox.MarkCheckedAsync(candidate, stoppingToken);
+                }
             }
             catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
-            { logger.LogWarning("Projection deferred {Type}", ex.GetType().Name); await outbox.MarkCheckedAsync(p, stoppingToken); }
+            {
+                _logger.LogWarning("Projection deferred {Type}", ex.GetType().Name);
+                await outbox.MarkCheckedAsync(candidate, stoppingToken);
+            }
         }
     }
 }

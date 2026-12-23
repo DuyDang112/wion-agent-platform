@@ -1,0 +1,134 @@
+<header class="page-hero">
+  <div><h1>MCP registry</h1><p>{{ project().access.project.name }}</p></div>
+  <button class="button" type="button" [disabled]="busy()" (click)="reload()">Refresh MCP registry</button>
+</header>
+@if (message()) { <p class="notice success" role="status">{{ message() }}</p> }
+@if (error()) { <p class="notice danger" role="alert">{{ error() }}</p> }
+@if (oauth(); as target) {
+  @for (item of [target]; track item.connection.id) {
+    <div class="panel feature-card">
+      <wa-mcp-oauth-connect [root]="project().api" [connection]="item.connection" [server]="item.server"
+        [metadataReady]="state().status === 'ready'" (closed)="oauth.set(null)" (refresh)="reload()" />
+    </div>
+  }
+}
+@let view = state();
+@switch (view.status) {
+  @case ('loading') { <wa-status-panel loadingLabel="Loading MCP registry…" /> }
+  @case ('error') { <wa-status-panel [reason]="view.reason" (retry)="reload()" /> }
+  @case ('ready') {
+    @let registry = view.value;
+    <section class="panel feature-card" aria-label="MCP servers">
+      <h2>Servers</h2>
+      @if (!serverForm()) {
+        <button class="button primary" type="button" [disabled]="busy()" (click)="serverForm.set(true)">Register MCP server</button>
+      } @else {
+        <form class="confirm-box" autocomplete="off"
+          (submit)="$event.preventDefault(); registerServer(kind.value, name.value, endpoint.value, token.value, audience.value, scopes.value, authorize.value, redirect.value)">
+          <fieldset [disabled]="busy()">
+            <p>Use endpoints and routes approved by your operator.</p>
+            <div class="form-columns">
+              <label>Server name <input #name maxlength="128" required></label>
+              <label>Server kind <select #kind><option value="internal">Internal</option><option value="external">External</option></select></label>
+              <label>MCP endpoint <input #endpoint type="url" required></label>
+              <label>Token endpoint <input #token type="url"></label>
+              <label>Audience <input #audience maxlength="512"></label>
+              <label>Scopes <input #scopes maxlength="512"></label>
+              <label>Authorization endpoint <input #authorize type="url"></label>
+              <label>Registered redirect URI <input #redirect type="url" [placeholder]="callback"></label>
+            </div>
+            <div class="actions">
+              <button class="button primary" type="submit">Save MCP server</button>
+              <button class="button subtle" type="button" (click)="serverForm.set(false)">Cancel</button>
+            </div>
+          </fieldset>
+        </form>
+      }
+      <ul class="compact-list">
+        @for (server of registry.servers; track server.id) {
+          <li><div>
+            <strong>{{ server.name }}</strong>
+            <small>{{ server.kind }} · {{ server.endpoint }}</small>
+            @if (server.redirectUri) { <small>OAuth redirect · {{ server.redirectUri }}</small> }
+          </div></li>
+        } @empty { <li>No MCP servers registered.</li> }
+      </ul>
+    </section>
+    <section class="panel feature-card" aria-label="MCP connections">
+      <h2>Connections</h2>
+      @if (connectionForm(); as form) {
+        <wa-mcp-connection-form [servers]="registry.servers" [current]="form.current" [revoke]="form.revoke"
+          [busy]="busy()" (closed)="connectionForm.set(null)" (changed)="changeConnection($event)" />
+      } @else {
+        <button class="button primary" type="button" [disabled]="busy() || !registry.servers.length"
+          (click)="connectionForm.set({ revoke: false })">New MCP connection</button>
+      }
+      <ul class="compact-list">
+        @for (row of registry.connections; track row.id) {
+          @let server = serverFor(registry.servers, row.serverId);
+          <li>
+            <div>
+              <strong>{{ server?.name ?? row.serverId }}</strong>
+              <small class="mono">{{ row.id }}</small>
+              <small>{{ row.mode }} · {{ row.enabled ? 'Enabled' : 'Disabled' }} · Revision {{ row.revision }}</small>
+              @if (row.expiresAt) { <small>Credential expires {{ row.expiresAt | date:'medium':'UTC' }} UTC</small> }
+            </div>
+            <div class="actions">
+              @if (row.enabled) {
+                <button class="button" type="button" [disabled]="busy()" (click)="discovery.set(row)">Review discovery</button>
+                <button class="button subtle" type="button" [disabled]="busy() || !!connectionForm()"
+                  (click)="connectionForm.set({ current: row, revoke: true })">Revoke connection</button>
+              }
+              @if (row.mode !== 'token_exchange') {
+                <button class="button" type="button" [disabled]="busy() || !!connectionForm()"
+                  (click)="connectionForm.set({ current: row, revoke: false })">{{ row.enabled ? 'Replace credential' : 'Set credential' }}</button>
+              }
+              @if (server && oauthEligible(server, row)) {
+                <button class="button" type="button" [disabled]="busy() || !!oauth()" (click)="oauth.set({ server, connection: row })">Authorize with OAuth</button>
+              }
+            </div>
+          </li>
+        } @empty { <li>No MCP connections.</li> }
+      </ul>
+    </section>
+    <section class="panel feature-card" aria-label="Published MCP tools">
+      <h2>Published tools</h2>
+      @if (grant(); as tool) {
+        <div class="confirm-box">
+          <p>{{ tool.enabled ? 'Revoke' : 'Grant' }} permission for {{ tool.reference }} at revision {{ tool.revision }}?</p>
+          <div class="actions">
+            <button class="button primary" type="button" (click)="confirmGrant()">
+              {{ tool.enabled ? 'Confirm revoke MCP grant' : 'Confirm MCP grant' }}
+            </button>
+            <button class="button subtle" type="button" (click)="grant.set(null)">Cancel</button>
+          </div>
+        </div>
+      }
+      <ul class="compact-list">
+        @for (row of registry.tools; track row.id) {
+          <li>
+            <div>
+              <strong>{{ row.reference }}</strong>
+              <small>{{ row.remoteName }} · {{ row.enabled ? 'Granted' : 'Disabled' }} · Revision {{ row.revision }}</small>
+              <small class="mono">{{ row.capabilityVersionId }}</small>
+              <details>
+                <summary>Published schemas</summary>
+                <p>Input schema</p><pre class="data-preview">{{ row.inputSchema }}</pre>
+                <p>Output schema</p><pre class="data-preview">{{ row.outputSchema }}</pre>
+              </details>
+            </div>
+            <button class="button" type="button" [disabled]="busy() || !!grant()" (click)="grant.set(row)">
+              {{ row.enabled ? 'Revoke MCP grant' : 'Grant MCP tool' }}
+            </button>
+          </li>
+        } @empty { <li>No published MCP tools.</li> }
+      </ul>
+    </section>
+  }
+}
+@if (discovery(); as target) {
+  @for (item of [target]; track item.id) {
+    <wa-mcp-tool-discovery [root]="project().api" [connection]="item" [registered]="tools()"
+      (close)="discovery.set(null)" (refresh)="reload()" />
+  }
+}

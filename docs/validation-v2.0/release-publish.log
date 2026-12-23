@@ -1,8 +1,0 @@
-Published ControlPlane.Api
-Published ControlPlane.Bootstrap
-Published Activity.Worker
-Published Agent.Worker
-Published DurableDispatch.Worker
-Published Tool.Worker
-Published Workflow.Worker
-Published OrderConnector.Api

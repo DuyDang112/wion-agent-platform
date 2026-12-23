@@ -1,0 +1,45 @@
+<section class="panel feature-card run-timeline" aria-labelledby="step-receipts">
+  <header class="workflow-panel-heading">
+    <span class="icon-tile"><wa-icon name="task" [size]="20" /></span>
+    <div>
+      <h2 id="step-receipts">Step receipts</h2>
+      @if (steps().length) {
+        <p>{{ steps().length }} {{ steps().length === 1 ? 'recorded step' : 'recorded steps' }} · Earliest first</p>
+      }
+    </div>
+  </header>
+  @if (!steps().length) {
+    <p>No step receipts yet.</p>
+  } @else {
+    <ol class="run-step-list" aria-label="Recorded steps">
+      @for (step of steps(); track step.invocationId) {
+        @let status = stateOf(step.state);
+        <li>
+          <span class="run-step-marker" [attr.data-tone]="status.tone">
+            <wa-icon [name]="step.attempt === 0 ? 'branch' : status.icon" [size]="19" />
+          </span>
+          <details class="run-step-detail">
+            <summary>
+              <span class="run-step-title">
+                <strong>{{ step.nodeId }}</strong>
+                <small>{{ step.attempt === 0 ? 'Parallel activation' : 'Attempt ' + step.attempt }}</small>
+              </span>
+              <span class="tag execution-badge" [attr.data-tone]="status.tone">{{ status.label }}</span>
+              <wa-icon class="run-step-chevron" name="expand" [size]="16" />
+            </summary>
+            <dl class="run-step-metadata">
+              <div><dt>Invocation</dt><dd class="mono">{{ step.invocationId }}</dd></div>
+              <div><dt>Recorded</dt><dd><time [attr.datetime]="step.createdAt">{{ step.createdAt | date:'medium' }}</time></dd></div>
+              @if (step.finishedAt; as finishedAt) {
+                <div><dt>Finished</dt><dd><time [attr.datetime]="finishedAt">{{ finishedAt | date:'medium' }}</time></dd></div>
+              }
+              @if (step.capabilityVersionId; as version) {
+                <div><dt>Capability version</dt><dd class="mono">{{ version }}</dd></div>
+              }
+            </dl>
+          </details>
+        </li>
+      }
+    </ol>
+  }
+</section>

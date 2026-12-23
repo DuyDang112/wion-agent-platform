@@ -27,14 +27,6 @@
         "resolved": "10.0.0",
         "contentHash": "TxHQq0kn0tpYs2ljeRl8jtmWk720B0nteqI6mAZM77HWJpYT9Zj8SkkBBlj8K3Yeq18a6NBjz6YutE+shEk4Ag=="
       },
-      "Microsoft.EntityFrameworkCore.Relational": {
-        "type": "Transitive",
-        "resolved": "10.0.0",
-        "contentHash": "A3MX1ee7RDxWCUdx/KqP+74fbksz0UIhkVZh56YHvbPkEKsffCXgHU3LGkRDwqR/MrBNWLCWC/IVX79tzM30ZA==",
-        "dependencies": {
-          "Microsoft.EntityFrameworkCore": "10.0.0"
-        }
-      },
       "wionagent.buildingblocks.application": {
         "type": "Project",
         "dependencies": {
@@ -58,14 +50,35 @@
           "WionAgent.Workflow.Definitions": "[1.0.0, )"
         }
       },
-      "wionagent.workflow.compiler": {
+      "wionagent.runtime.core": {
+        "type": "Project",
+        "dependencies": {
+          "WionAgent.Runtime.Abstractions": "[1.0.0, )"
+        }
+      },
+      "wionagent.runtime.tools": {
+        "type": "Project",
+        "dependencies": {
+          "WionAgent.Runtime.Abstractions": "[1.0.0, )"
+        }
+      },
+      "wionagent.workflow.definitions": {
+        "type": "Project"
+      },
+      "wionagent.workflow.planning": {
         "type": "Project",
         "dependencies": {
           "WionAgent.Workflow.Definitions": "[1.0.0, )"
         }
       },
-      "wionagent.workflow.definitions": {
-        "type": "Project"
+      "Microsoft.EntityFrameworkCore.Relational": {
+        "type": "CentralTransitive",
+        "requested": "[10.0.16, )",
+        "resolved": "10.0.0",
+        "contentHash": "A3MX1ee7RDxWCUdx/KqP+74fbksz0UIhkVZh56YHvbPkEKsffCXgHU3LGkRDwqR/MrBNWLCWC/IVX79tzM30ZA==",
+        "dependencies": {
+          "Microsoft.EntityFrameworkCore": "10.0.0"
+        }
       },
       "Npgsql.EntityFrameworkCore.PostgreSQL": {
         "type": "CentralTransitive",

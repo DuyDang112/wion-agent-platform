@@ -1,0 +1,35 @@
+@let scope = project();
+@let current = state();
+@let compared = comparisonState();
+<a class="back-link" [routerLink]="[...scope.link, 'catalog', 'versions']">Published versions</a>
+@switch (current.status) {
+  @case ('loading') { <wa-status-panel loadingLabel="Loading published version…" /> }
+  @case ('error') { <wa-status-panel [reason]="current.reason" (retry)="refresh()" /> }
+  @case ('ready') {
+    <header class="page-hero">
+      <h1>Published version</h1>
+    </header>
+    <section class="panel feature-card" aria-label="Compare published versions">
+      <form class="field-actions" (submit)="$event.preventDefault(); compare()">
+        <label>Compare with version ID
+          <input [value]="compareInput()" (input)="compareInput.set($any($event.target).value)" autocomplete="off">
+        </label>
+        <button class="button" type="submit" [disabled]="!validComparison()">Compare</button>
+        @if (compared) { <button class="button subtle" type="button" (click)="clearComparison()">Clear comparison</button> }
+      </form>
+      @if (compared && compared.status === 'ready') {
+        <p role="status">{{ current.value.digest === compared.value.digest ? 'Digests match.' : 'Digests differ.' }}</p>
+      }
+    </section>
+    <div class="feature-grid">
+      <wa-canonical-definition [version]="current.value" [label]="current.value.canonicalJson ? 'Canonical definition' : 'Version metadata'" />
+      @if (compared) {
+        @switch (compared.status) {
+          @case ('loading') { <wa-status-panel loadingLabel="Loading comparison version…" /> }
+          @case ('error') { <wa-status-panel [reason]="compared.reason" (retry)="retryCompare()" /> }
+          @case ('ready') { <wa-canonical-definition [version]="compared.value" label="Comparison definition" /> }
+        }
+      }
+    </div>
+  }
+}

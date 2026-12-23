@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><RootNamespace>WionAgent.Runtime.MAF</RootNamespace><AssemblyName>WionAgent.Runtime.MAF</AssemblyName></PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../Runtime.Models/WionAgent.Runtime.Models.csproj" />
 <ProjectReference Include="../Runtime.Abstractions/WionAgent.Runtime.Abstractions.csproj" />
 <ProjectReference Include="../../BuildingBlocks/Infrastructure/WionAgent.BuildingBlocks.Infrastructure.csproj" />
       <PackageReference Include="Microsoft.Agents.AI" />

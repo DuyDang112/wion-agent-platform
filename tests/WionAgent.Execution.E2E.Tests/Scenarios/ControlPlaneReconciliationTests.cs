@@ -1,8 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using WionAgent.Execution.E2E.Tests.Infrastructure;
+using WionAgent.Execution.Tests.Infrastructure;
 using Xunit;
+using static WionAgent.ControlPlane.Tests.GovernanceTestApi;
 
 namespace WionAgent.Execution.E2E.Tests.Scenarios;
 
@@ -13,28 +14,43 @@ public sealed class ControlPlaneReconciliationTests(ExecutionFixture fixture)
     public async Task ApiSettlesUnknownModelWithoutDispatchAndConflictingProofFails()
     {
         await using var api = await fixture.StartAuthoringAsync();
+        var projectPath = fixture.ProjectPath;
         await fixture.StopAsync("Agent");
         fixture.Start("Agent", "second-unknown");
         try
         {
             api.Authenticate("operator");
             var runId = Guid.NewGuid();
-            Assert.Equal(HttpStatusCode.Accepted, (await api.Client.PostAsJsonAsync("v1/runs",
-                new { runId, deploymentId = fixture.Function, budgetUsd = 0.05m, input = new { orderId = "ORD-1001" } })).StatusCode);
-            ExecutionFixture.AssertAccounting(await fixture.TerminalAsync(runId), "needs_reconciliation", 2, 0.00184m, 0.00768m);
-            var pending = await api.Client.GetFromJsonAsync<JsonElement>("v1/reconciliation/models");
+            var admission = new
+            {
+                runId,
+                deploymentId = fixture.Function,
+                budgetUsd = 0.05m,
+                input = new { orderId = "ORD-1001" }
+            };
+            await Status(api.Client.PostAsJsonAsync($"{projectPath}/runs", admission), HttpStatusCode.Accepted);
+            var terminal = await fixture.TerminalAsync(runId);
+            ExecutionFixture.AssertAccounting(terminal, "needs_reconciliation", 2, 0.00184m, 0.00768m);
+            var pending = await api.Client.GetFromJsonAsync<JsonElement>($"{projectPath}/reconciliation/models");
             var call = Assert.Single(pending.EnumerateArray(), x => x.GetProperty("runId").GetGuid() == runId)
                 .GetProperty("callId").GetGuid();
-            var proof = new { inputTokens = 100L, outputTokens = 20L, cachedTokens = 0L, evidenceId = "synthetic-verified-usage" };
-            var path = $"v1/reconciliation/runs/{runId}/models/{call}";
+            var proof = new
+            {
+                inputTokens = 100L,
+                outputTokens = 20L,
+                cachedTokens = 0L,
+                evidenceId = "synthetic-verified-usage"
+            };
+            var path = $"{projectPath}/reconciliation/runs/{runId}/models/{call}";
             await fixture.EventuallyAsync(async () =>
             {
                 using var response = await api.Client.PostAsJsonAsync(path, proof);
                 return response.StatusCode == HttpStatusCode.NoContent ? "settled" : null;
             }, 25);
-            Assert.Equal(HttpStatusCode.NoContent, (await api.Client.PostAsJsonAsync(path, proof)).StatusCode);
-            Assert.Equal(HttpStatusCode.Conflict, (await api.Client.PostAsJsonAsync(path,
-                new { inputTokens = 100L, outputTokens = 20L, cachedTokens = 0L, evidenceId = "changed-proof" })).StatusCode);
+            await Status(api.Client.PostAsJsonAsync(path, proof), HttpStatusCode.NoContent);
+            await Status(
+                api.Client.PostAsJsonAsync(path, proof with { evidenceId = "changed-proof" }),
+                HttpStatusCode.Conflict);
             var observed = await fixture.TerminalAsync(runId);
             Assert.Equal(2, observed.ModelCalls);
             Assert.Equal(0, observed.Reserved);

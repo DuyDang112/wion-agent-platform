@@ -1,6 +1,6 @@
-using WionAgent.Execution.E2E.Tests.Infrastructure;
+using WionAgent.Execution.Tests.Infrastructure;
 using Xunit;
-using static WionAgent.Execution.E2E.Tests.Scenarios.Governance.GovernanceTestApi;
+using static WionAgent.ControlPlane.Tests.GovernanceTestApi;
 
 namespace WionAgent.Execution.E2E.Tests.Scenarios.Governance;
 

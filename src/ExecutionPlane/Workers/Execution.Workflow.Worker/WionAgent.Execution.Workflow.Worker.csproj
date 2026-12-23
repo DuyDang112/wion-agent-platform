@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Runtime.Core/WionAgent.Runtime.Core.csproj" />
+    <Compile Include="../Execution.Task.Worker/Activities/DynamicControlActivities.cs" Link="Activities/DynamicControlActivities.cs" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../../Runtime.Infrastructure/WionAgent.Runtime.Infrastructure.csproj" />
+    <ProjectReference Include="../../Runtime.Temporal/WionAgent.Runtime.Temporal.csproj" />
+  </ItemGroup>
+</Project>

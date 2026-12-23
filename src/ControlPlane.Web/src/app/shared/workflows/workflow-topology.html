@@ -1,0 +1,61 @@
+@let preview = graph();
+<section class="panel feature-card workflow-topology" aria-label="Workflow topology">
+  <header class="workflow-panel-heading">
+    <span class="icon-tile"><wa-icon name="workflow" [size]="19" /></span>
+    <div>
+      <h2>Workflow topology</h2>
+      @if (preview.total) { <p>{{ preview.total }} {{ preview.total === 1 ? 'step' : 'steps' }}</p> }
+    </div>
+  </header>
+
+  @if (!preview.stages.length && !preview.remaining.length) {
+    <p>No steps in this definition yet.</p>
+  } @else {
+    @if (preview.total > 32) { <p>Showing the first 32 steps.</p> }
+    @if (preview.stages.length) {
+      <ol class="workflow-stages" aria-label="Workflow dependency order">
+        @for (stage of preview.stages; track $index) {
+          <li>
+            <ul class="workflow-steps">
+              @for (node of stage; track node.id) {
+                <li><ng-container [ngTemplateOutlet]="stepCard" [ngTemplateOutletContext]="{ $implicit: node }" /></li>
+              }
+            </ul>
+          </li>
+        }
+      </ol>
+    }
+    @if (preview.remaining.length) {
+      <h3>Unordered steps</h3>
+      <ul class="workflow-steps">
+        @for (node of preview.remaining; track $index) {
+          <li><ng-container [ngTemplateOutlet]="stepCard" [ngTemplateOutletContext]="{ $implicit: node }" /></li>
+        }
+      </ul>
+    }
+  }
+</section>
+
+<ng-template #stepCard let-node>
+  <article class="workflow-step">
+    <header class="workflow-step-heading">
+      <span class="icon-tile" [attr.data-kind]="node.type"><wa-icon [name]="node.icon" [size]="17" /></span>
+      <strong>{{ node.id }}</strong>
+      <span class="tag">{{ node.type }}</span>
+    </header>
+    @if (node.id === preview.entry || node.reference || node.outcome) {
+      <div class="workflow-step-meta">
+        @if (node.id === preview.entry) { <span>Entrypoint</span> }
+        @if (node.reference) { <code>{{ node.reference }}</code> }
+        @if (node.outcome) { <span>Outcome · {{ node.outcome }}</span> }
+      </div>
+    }
+    @if (node.edges.length) {
+      <ul class="workflow-edges">
+        @for (edge of node.edges; track $index) {
+          <li><span>{{ edge.label }}</span><wa-icon name="arrowRight" [size]="13" /><code>{{ edge.target }}</code></li>
+        }
+      </ul>
+    }
+  </article>
+</ng-template>

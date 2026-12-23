@@ -1,0 +1,40 @@
+@let scope = project();
+@let result = state();
+<header class="page-hero">
+  <h1>Catalog</h1>
+  <div class="actions">
+    <a class="button" [routerLink]="[...scope.link, 'catalog', 'versions']">Published versions</a>
+    @if (scope.access.edit) {
+      <a class="button primary" [routerLink]="[...scope.link, 'workflows', 'new']">New workflow</a>
+    }
+  </div>
+</header>
+@switch (result.status) {
+  @case ('loading') { <wa-status-panel loadingLabel="Loading catalog…" /> }
+  @case ('error') { <wa-status-panel [reason]="result.reason" (retry)="reload()" /> }
+  @case ('ready') {
+    <div class="feature-grid">
+      <section class="panel feature-card" aria-label="Registered capabilities">
+        <h2>Registered capabilities</h2>
+        @for (item of result.value.capabilities; track item.reference) {
+          <details>
+            <summary>{{ item.reference }} · {{ item.kind }}</summary>
+            <h3>Input schema</h3><pre class="data-preview">{{ item.inputSchema }}</pre>
+            <h3>Output schema</h3><pre class="data-preview">{{ item.outputSchema }}</pre>
+            <details><summary>Capability definition</summary><pre class="data-preview">{{ pretty(item) }}</pre></details>
+          </details>
+        } @empty { <p>No capabilities are registered.</p> }
+      </section>
+      <section class="panel feature-card" aria-label="Registered workflows">
+        <h2>Registered workflows</h2>
+        @for (item of result.value.workflows; track item.name + '@' + item.version) {
+          <details>
+            <summary>{{ item.name }}@{{ item.version }}</summary>
+            <p>Entrypoint <span class="mono">{{ item.entrypoint }}</span> · {{ item.nodes.length }} nodes</p>
+            <pre class="data-preview">{{ pretty(item) }}</pre>
+          </details>
+        } @empty { <p>No workflows are registered.</p> }
+      </section>
+    </div>
+  }
+}

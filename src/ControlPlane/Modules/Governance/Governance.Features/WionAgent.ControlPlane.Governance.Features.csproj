@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../../../../BuildingBlocks/Infrastructure/WionAgent.BuildingBlocks.Infrastructure.csproj" />
+    <ProjectReference Include="../Governance.Infrastructure/WionAgent.ControlPlane.Governance.Infrastructure.csproj" />
+    <ProjectReference Include="../Governance.Domain/WionAgent.ControlPlane.Governance.Domain.csproj" />
+    <ProjectReference Include="../../../../Persistence/Persistence.PostgreSql/WionAgent.Persistence.PostgreSql.csproj" />
+  </ItemGroup>
+</Project>

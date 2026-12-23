@@ -27,7 +27,7 @@ public sealed class PostgresJsonArtifacts(NpgsqlDataSource db, ArtifactCrypto cr
                    reference.ArtifactId == ExecutionIdentity.ModelInput(scope, 1) ||
                    reference.ArtifactId == ExecutionIdentity.ModelOutput(scope, 1) ||
                    reference.ArtifactId == ExecutionIdentity.StepOutput(scope))) &&
-                !((authorizer.BoundActivityType is DynamicExecution.BusinessActivity or DynamicExecution.ToolActivity) &&
+                !(authorizer.BoundActivityType == DynamicExecution.TaskActivity &&
                   reference.ArtifactId == ExecutionIdentity.StepOutput(scope))))
                 return RuntimeErrors.Fail<string>("artifact_scope_denied", ErrorKind.Forbidden);
         }
@@ -42,12 +42,13 @@ public sealed class PostgresJsonArtifacts(NpgsqlDataSource db, ArtifactCrypto cr
         {
             DynamicExecution.AgentActivity when artifactId == ExecutionIdentity.ModelInput(scope) || artifactId == ExecutionIdentity.ModelInput(scope, 1) => "model_input",
             DynamicExecution.AgentActivity when artifactId == ExecutionIdentity.ModelOutput(scope) || artifactId == ExecutionIdentity.ModelOutput(scope, 1) => "candidate",
-            DynamicExecution.BusinessActivity or DynamicExecution.ToolActivity when artifactId == ExecutionIdentity.StepOutput(scope) => "tool_output",
+            DynamicExecution.TaskActivity when artifactId == ExecutionIdentity.StepOutput(scope) => "tool_output",
             _ => null
         };
         if (!DynamicExecution.IsScope(scope) || kind is null)
             return RuntimeErrors.Fail<ArtifactReference>("artifact_scope_denied", ErrorKind.Forbidden);
-        if (!JsonPayload.IsValid(json)) return RuntimeErrors.Fail<ArtifactReference>("artifact_json_invalid");
+        if (!JsonPayload.IsValid(json))
+            return RuntimeErrors.Fail<ArtifactReference>("artifact_json_invalid");
         var reference = JsonPayload.Reference(artifactId, json);
         await using var c = await Db.OpenAsync(db, scope.Project, ct);
         await using var tx = await c.BeginTransactionAsync(ct);
@@ -63,19 +64,22 @@ public sealed class PostgresJsonArtifacts(NpgsqlDataSource db, ArtifactCrypto cr
                 return RuntimeErrors.Fail<ArtifactReference>("candidate_dispatch_denied", ErrorKind.Forbidden);
         }
         var result = await PutAsync(crypto, c, tx, scope.Project, scope.RunId, reference, kind, json, ct);
-        if (result.IsSuccess) await tx.CommitAsync(ct);
+        if (result.IsSuccess)
+            await tx.CommitAsync(ct);
         return result;
     }
 
     internal static async Task<Result<ArtifactReference>> PutAsync(ArtifactCrypto crypto, NpgsqlConnection c, NpgsqlTransaction tx, ProjectScope project,
         Guid run, ArtifactReference reference, string kind, string json, CancellationToken ct)
     {
-        if (!JsonPayload.Matches(reference, json)) return RuntimeErrors.Fail<ArtifactReference>("artifact_json_invalid");
+        if (!JsonPayload.Matches(reference, json))
+            return RuntimeErrors.Fail<ArtifactReference>("artifact_json_invalid");
         await using (var cmd = Db.Command(c, tx, project, run, """
             INSERT INTO execution.artifacts(org,project,run_id,artifact_id,digest,size_bytes,kind,cipher,key_id,expires_at)
             VALUES(@org,@project,@run,@id,@digest,@size,@kind,@cipher,@key,CASE WHEN @kind IN ('model_input','candidate','agent_context') THEN clock_timestamp()+interval '30 days' ELSE NULL END) ON CONFLICT DO NOTHING
             """, ("id", reference.ArtifactId), ("digest", reference.Sha256), ("size", (int)reference.SizeBytes), ("kind", kind), ("cipher", crypto.Encrypt(project, run, reference, kind, json)), ("key", crypto.ActiveKeyId)))
-            if (await cmd.ExecuteNonQueryAsync(ct) == 1) return Result<ArtifactReference>.Success(reference);
+            if (await cmd.ExecuteNonQueryAsync(ct) == 1)
+                return Result<ArtifactReference>.Success(reference);
 
         var existing = await GetAsync(crypto, c, tx, project, run, reference.ArtifactId, ct);
         return existing is { } row && row.Reference == reference && row.Kind == kind && row.Json == json
@@ -90,11 +94,47 @@ public sealed class PostgresJsonArtifacts(NpgsqlDataSource db, ArtifactCrypto cr
             WHERE org=@org AND project=@project AND run_id=@run AND artifact_id=@id AND (expires_at IS NULL OR expires_at>clock_timestamp())
             """, ("id", id));
         await using var r = await cmd.ExecuteReaderAsync(ct);
-        if (!await r.ReadAsync(ct)) return null;
-        var reference = new ArtifactReference(id, r.GetString(0), "application/json", r.GetInt32(1));
-        var kind = r.GetString(2);
-        var json = crypto.Decrypt(project, run, reference, kind, r.GetString(3), r.GetFieldValue<byte[]>(4));
-        return json is null ? null : new(reference, kind, json);
+        return await r.ReadAsync(ct) ? DecodeRow(crypto, project, run, id, r) : null;
     }
 
+    internal static async Task<Dictionary<Guid, ArtifactRow>> ReadBatchAsync(
+        ArtifactCrypto crypto,
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        ExecutionScope scope,
+        Guid[] ids,
+        CancellationToken ct)
+    {
+        await using var command = Db.Command(connection, transaction, scope, """
+            SELECT digest,size_bytes,kind,key_id,cipher,artifact_id FROM execution.artifacts
+            WHERE org=@org AND project=@project AND run_id=@run AND artifact_id=ANY(@ids)
+                AND (expires_at IS NULL OR expires_at>clock_timestamp())
+            """,
+            ("ids", ids));
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        var rows = new Dictionary<Guid, ArtifactRow>();
+        while (await reader.ReadAsync(ct))
+        {
+            var id = reader.GetGuid(5);
+            if (DecodeRow(crypto, scope.Project, scope.RunId, id, reader) is { } row)
+            {
+                rows.Add(id, row);
+            }
+        }
+
+        return rows;
+    }
+
+    private static ArtifactRow? DecodeRow(
+        ArtifactCrypto crypto,
+        ProjectScope project,
+        Guid run,
+        Guid id,
+        NpgsqlDataReader reader)
+    {
+        var reference = new ArtifactReference(id, reader.GetString(0), "application/json", reader.GetInt32(1));
+        var kind = reader.GetString(2);
+        var json = crypto.Decrypt(project, run, reference, kind, reader.GetString(3), reader.GetFieldValue<byte[]>(4));
+        return json is null ? null : new(reference, kind, json);
+    }
 }

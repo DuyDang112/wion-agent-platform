@@ -1,0 +1,41 @@
+<section class="panel feature-card" aria-label="Knowledge Access">
+  <h2>Knowledge Access</h2>
+  @let result = state();
+  @if (busy()) { <p role="status">Checking knowledge access…</p> }
+  @if (error()) { <p class="notice danger" role="alert">{{ error() }}</p> }
+  @switch (result.status) {
+    @case ('loading') { <wa-status-panel loadingLabel="Loading knowledge access…" /> }
+    @case ('error') { <wa-status-panel [reason]="result.reason" (retry)="refresh()" /> }
+    @case ('ready') {
+      @if (result.value.length) {
+        <ul class="compact-list">
+          @for (row of result.value; track row.documentVersion) {
+            <li>
+              <div>
+                <strong class="mono">{{ row.documentVersion }}</strong>
+                <small>Digest {{ row.digest }}</small>
+                <small>{{ row.enabled ? 'Enabled' : 'Revoked' }}</small>
+              </div>
+              @if (project().access.publish && row.enabled) {
+                @if (confirmation() === row.documentVersion) {
+                  <div class="confirm-box">
+                    <p>Revoke this document version for this deployment?</p>
+                    <div class="actions">
+                      <button type="button" class="button primary" [disabled]="busy()" (click)="revoke()">Confirm knowledge revoke</button>
+                      <button type="button" class="button" (click)="confirmation.set(null)">Keep access</button>
+                    </div>
+                  </div>
+                } @else {
+                  <button type="button" class="button" [disabled]="busy()" (click)="confirmation.set(row.documentVersion)">
+                    Revoke document access
+                  </button>
+                }
+              }
+            </li>
+          }
+        </ul>
+        <button type="button" class="button subtle" [disabled]="busy()" (click)="refresh()">Refresh knowledge access</button>
+      } @else { <p>No knowledge access records for this deployment.</p> }
+    }
+  }
+</section>

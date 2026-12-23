@@ -1,6 +1,6 @@
 apiVersion: wionagent.io/v1
 name: declarative-refund-check
-version: 1
+version: 3
 entrypoint: lookup
 inputSchema: '{"type":"object","required":["orderId"],"properties":{"orderId":{"type":"string"}},"additionalProperties":false}'
 maxModelCalls: 0

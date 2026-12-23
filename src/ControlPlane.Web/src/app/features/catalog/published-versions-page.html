@@ -1,0 +1,39 @@
+@let scope = project();
+@let result = list.state();
+<a class="back-link" [routerLink]="[...scope.link, 'catalog']">Catalog</a>
+<header class="page-hero">
+  <h1>Published versions</h1>
+  <label>Version kind
+    <select [value]="kind()" (change)="setKind($any($event.target).value)">
+      <option value="">All kinds</option>
+      <option value="workflow">Workflow</option>
+      <option value="capability">Capability</option>
+      <option value="model">Model</option>
+      <option value="price">Price</option>
+      <option value="knowledge">Knowledge</option>
+    </select>
+  </label>
+</header>
+@switch (result.status) {
+  @case ('loading') { <wa-status-panel loadingLabel="Loading published versions…" /> }
+  @case ('error') { <wa-status-panel [reason]="result.reason" (retry)="list.reload()" /> }
+  @case ('ready') {
+    <section class="panel" aria-label="Published version list">
+      <ul class="directory-entries">
+        @for (item of result.value.slice(0, list.pageSize); track item.versionId) {
+          <li><a class="directory-row" [routerLink]="[...scope.link, 'catalog', 'versions', item.versionId]">
+            <span class="entry-name">
+              <strong class="mono">{{ item.versionId }}</strong>
+              <small>{{ item.publishedAt | date:'medium' }} · {{ item.digest }}</small>
+            </span>
+            <span class="tag">{{ item.kind }}</span>
+          </a></li>
+        } @empty { <li class="directory-empty">No published versions on this page.</li> }
+      </ul>
+      @if (list.offset() > 0 || result.value.length > list.pageSize) {
+        <wa-page-controls [offset]="list.offset()" [pageSize]="list.pageSize"
+          [hasMore]="result.value.length > list.pageSize" (change)="list.offset.set($event)" />
+      }
+    </section>
+  }
+}

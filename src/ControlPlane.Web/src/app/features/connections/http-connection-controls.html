@@ -1,0 +1,47 @@
+<section class="panel feature-card" aria-label="Connection administration">
+  <h2>Connection administration</h2>
+  @if (intent(); as change) {
+    @if (change.kind === 'rotate') {
+      @if (change.versionId === version()?.versionId) {
+        <form autocomplete="off" (submit)="$event.preventDefault(); rotate(change, secret, change.oauth ? clientId : undefined)">
+          <p>Save a credential for {{ connection().name }}@{{ change.version }}. This replaces any stored credential for this connection.</p>
+          <div [hidden]="!change.oauth">
+            <label>OAuth client ID
+              <input #clientId autocomplete="off" spellcheck="false" maxlength="256" [required]="change.oauth" />
+            </label>
+          </div>
+          <label>{{ change.oauth ? 'OAuth client secret' : 'Bearer token' }}
+            <input #secret type="password" autocomplete="new-password" spellcheck="false" required maxlength="4096" />
+          </label>
+          <div class="actions">
+            <button class="button primary" type="submit">Save credential</button>
+            <button class="button subtle" type="button" (click)="intent.set(null)">Cancel</button>
+          </div>
+        </form>
+      }
+    } @else {
+      @if (change.kind === 'revoke') {
+        <p>Revoke the credential bound to version ID <code class="mono">{{ change.versionId }}</code>?</p>
+      } @else {
+        <p>{{ change.enabled ? 'Enable' : 'Disable' }} all versions of {{ connection().name }}?</p>
+      }
+      <div class="actions">
+        <button type="button" class="button primary" (click)="confirm(change)">
+          {{ change.kind === 'revoke' ? 'Confirm revoke' : change.enabled ? 'Confirm enable' : 'Confirm disable' }}
+        </button>
+        <button type="button" class="button subtle" (click)="intent.set(null)">Cancel</button>
+      </div>
+    }
+  } @else {
+    <div class="actions">
+      <button type="button" class="button" [disabled]="busy()" (click)="intent.set({ kind: 'state', enabled: !connection().enabled })">
+        {{ connection().enabled ? 'Disable connection' : 'Enable connection' }}
+      </button>
+      <button type="button" class="button" [disabled]="busy() || !version() || version()?.authenticationType === 'none'"
+        (click)="openRotation()">{{ credentialVersionId() ? 'Rotate credential' : 'Set credential' }}</button>
+      @if (credentialVersionId(); as id) {
+        <button type="button" class="button" [disabled]="busy()" (click)="intent.set({ kind: 'revoke', versionId: id })">Revoke credential</button>
+      }
+    </div>
+  }
+</section>

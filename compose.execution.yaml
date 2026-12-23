@@ -1,4 +1,0 @@
-# Combine with compose.yaml to start the Execution Plane with its normal prerequisites.
-services:
-  control-plane-api:
-    profiles: [control-plane]

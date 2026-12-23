@@ -23,7 +23,7 @@ internal static class GovernanceMappings
         ConfigureWorkerPoolTopology(model.Entity<WorkerPoolTopologyRow>());
     }
 
-    private static void ConfigurePlatformModelAudit(EntityTypeBuilder<PlatformModelAuditRow> table)
+    internal static void ConfigurePlatformModelAudit(EntityTypeBuilder<PlatformModelAuditRow> table)
     {
         table.ToTable("platform_model_audit", "control", definition =>
         {
@@ -70,7 +70,9 @@ internal static class GovernanceMappings
             .HasConstraintName("platform_model_audit_model_version_fkey");
     }
 
-    private static void ConfigureDefinitionKeys(EntityTypeBuilder<DefinitionKeysRow> table)
+    internal static void ConfigureDefinitionKeys(
+        EntityTypeBuilder<DefinitionKeysRow> table,
+        bool includeRelationships = true)
     {
         table.ToTable("definition_keys", "execution", definition =>
         {
@@ -114,10 +116,13 @@ internal static class GovernanceMappings
             .HasColumnType("text")
             .HasColumnOrder(7);
 
-        table.HasOne<PublishedVersionsRow>().WithMany()
-            .HasForeignKey(row => new { row.Org, row.Project, row.VersionId })
-            .OnDelete(DeleteBehavior.NoAction)
-            .HasConstraintName("definition_keys_org_project_version_id_fkey");
+        if (includeRelationships)
+        {
+            table.HasOne<PublishedVersionsRow>().WithMany()
+                .HasForeignKey(row => new { row.Org, row.Project, row.VersionId })
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("definition_keys_org_project_version_id_fkey");
+        }
     }
 
     private static void ConfigureDeploymentAccess(EntityTypeBuilder<DeploymentAccessRow> table)
@@ -193,7 +198,9 @@ internal static class GovernanceMappings
             .HasDefaultValueSql("clock_timestamp()");
     }
 
-    private static void ConfigureOrganizationModelAccess(EntityTypeBuilder<OrganizationModelAccessRow> table)
+    internal static void ConfigureOrganizationModelAccess(
+        EntityTypeBuilder<OrganizationModelAccessRow> table,
+        bool includeRelationships = true)
     {
         table.ToTable("organization_model_access", "execution", definition =>
         {
@@ -224,18 +231,21 @@ internal static class GovernanceMappings
             .HasColumnOrder(4)
             .HasDefaultValueSql("1");
 
-        table.HasOne<PlatformModelCatalogRow>().WithMany()
-            .HasForeignKey(row => row.ModelVersion)
-            .OnDelete(DeleteBehavior.NoAction)
-            .HasConstraintName("organization_model_access_model_version_fkey");
+        if (includeRelationships)
+        {
+            table.HasOne<PlatformModelCatalogRow>().WithMany()
+                .HasForeignKey(row => row.ModelVersion)
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("organization_model_access_model_version_fkey");
 
-        table.HasOne<OrganizationsRow>().WithMany()
-            .HasForeignKey(row => row.Org)
-            .OnDelete(DeleteBehavior.NoAction)
-            .HasConstraintName("organization_model_access_org_fkey");
+            table.HasOne<OrganizationsRow>().WithMany()
+                .HasForeignKey(row => row.Org)
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("organization_model_access_org_fkey");
+        }
     }
 
-    private static void ConfigurePlatformModelCatalog(EntityTypeBuilder<PlatformModelCatalogRow> table)
+    internal static void ConfigurePlatformModelCatalog(EntityTypeBuilder<PlatformModelCatalogRow> table)
     {
         table.ToTable("platform_model_catalog", "execution", definition =>
         {
@@ -302,7 +312,9 @@ internal static class GovernanceMappings
             .HasName("platform_model_catalog_model_version_price_version_key");
     }
 
-    private static void ConfigureProjectModelAccess(EntityTypeBuilder<ProjectModelAccessRow> table)
+    internal static void ConfigureProjectModelAccess(
+        EntityTypeBuilder<ProjectModelAccessRow> table,
+        bool includeRelationships = true)
     {
         table.ToTable("project_model_access", "execution", definition =>
         {
@@ -342,29 +354,34 @@ internal static class GovernanceMappings
             .HasColumnOrder(6)
             .HasDefaultValueSql("1");
 
-        table.HasOne<PublishedVersionsRow>().WithMany()
-            .HasForeignKey(row => new { row.Org, row.Project, row.ModelVersion })
-            .OnDelete(DeleteBehavior.NoAction)
-            .HasConstraintName("model_registry_org_project_model_version_fkey");
+        if (includeRelationships)
+        {
+            table.HasOne<PublishedVersionsRow>().WithMany()
+                .HasForeignKey(row => new { row.Org, row.Project, row.ModelVersion })
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("model_registry_org_project_model_version_fkey");
 
-        table.HasOne<PublishedVersionsRow>().WithMany()
-            .HasForeignKey(row => new { row.Org, row.Project, row.PriceVersion })
-            .OnDelete(DeleteBehavior.NoAction)
-            .HasConstraintName("model_registry_org_project_price_version_fkey");
+            table.HasOne<PublishedVersionsRow>().WithMany()
+                .HasForeignKey(row => new { row.Org, row.Project, row.PriceVersion })
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("model_registry_org_project_price_version_fkey");
 
-        table.HasOne<PlatformModelCatalogRow>().WithMany()
-            .HasForeignKey(row => new { row.ModelVersion, row.PriceVersion })
-            .HasPrincipalKey(row => new { row.ModelVersion, row.PriceVersion })
-            .OnDelete(DeleteBehavior.NoAction)
-            .HasConstraintName("project_catalog_version_fk");
+            table.HasOne<PlatformModelCatalogRow>().WithMany()
+                .HasForeignKey(row => new { row.ModelVersion, row.PriceVersion })
+                .HasPrincipalKey(row => new { row.ModelVersion, row.PriceVersion })
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("project_catalog_version_fk");
 
-        table.HasOne<OrganizationModelAccessRow>().WithMany()
-            .HasForeignKey(row => new { row.Org, row.ModelVersion })
-            .OnDelete(DeleteBehavior.NoAction)
-            .HasConstraintName("project_org_entitlement_fk");
+            table.HasOne<OrganizationModelAccessRow>().WithMany()
+                .HasForeignKey(row => new { row.Org, row.ModelVersion })
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("project_org_entitlement_fk");
+        }
     }
 
-    private static void ConfigureProjectSettings(EntityTypeBuilder<ProjectSettingsRow> table)
+    internal static void ConfigureProjectSettings(
+        EntityTypeBuilder<ProjectSettingsRow> table,
+        bool includeRelationships = true)
     {
         table.ToTable("project_settings", "execution", definition =>
         {
@@ -444,13 +461,16 @@ internal static class GovernanceMappings
             .HasColumnOrder(12)
             .HasDefaultValueSql("false");
 
-        table.HasOne<ProjectsRow>().WithMany()
-            .HasForeignKey(row => new { row.Org, row.Project })
-            .OnDelete(DeleteBehavior.NoAction)
-            .HasConstraintName("project_settings_org_project_fkey");
+        if (includeRelationships)
+        {
+            table.HasOne<ProjectsRow>().WithMany()
+                .HasForeignKey(row => new { row.Org, row.Project })
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("project_settings_org_project_fkey");
+        }
     }
 
-    private static void ConfigureProjects(EntityTypeBuilder<ProjectsRow> table)
+    internal static void ConfigureProjects(EntityTypeBuilder<ProjectsRow> table)
     {
         table.ToTable("projects", "execution");
         table.HasKey(row => new { row.Org, row.Project })

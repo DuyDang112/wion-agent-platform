@@ -7,6 +7,7 @@ internal static class SchemaContractVerifier
     internal static readonly SchemaContract Empty = Load("Empty");
     internal static readonly SchemaContract Legacy = Load("Legacy001To008");
     internal static readonly SchemaContract Baseline = Load("InitialPlatformBaseline");
+    internal static readonly SchemaContract ParallelActivations = Load("ParallelActivations");
     private static readonly string CatalogSql = ReadResource("Sql.SchemaContract.sql");
 
     internal static async Task<SchemaContract> ReadAsync(

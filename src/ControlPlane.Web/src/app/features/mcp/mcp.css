@@ -1,0 +1,11 @@
+.feature-card label.mcp-checkbox {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+}
+.feature-card .mcp-checkbox input {
+  width: 1rem;
+  min-height: 1rem;
+  flex: none;
+  accent-color: var(--accent);
+}

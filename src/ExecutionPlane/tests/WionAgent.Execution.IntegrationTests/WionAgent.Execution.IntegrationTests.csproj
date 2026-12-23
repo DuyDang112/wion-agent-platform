@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Runtime.Core/WionAgent.Runtime.Core.csproj" />
+    <ProjectReference Include="../../../Workflow/Workflow.Planning/WionAgent.Workflow.Planning.csproj" />
+    <ProjectReference Include="../../../../modules/Business.OrderManagement/WionAgent.Business.OrderManagement.csproj" />
+    <ProjectReference Include="../../../Workflow/Workflow.Serialization/WionAgent.Workflow.Serialization.csproj" />
+    <ProjectReference Include="../../../Persistence/Database.Migrations/WionAgent.Database.Migrations.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../../../examples/OrderConnector.Api/WionAgent.Examples.OrderConnector.Api.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../Runtime.Infrastructure/WionAgent.Runtime.Infrastructure.csproj" />
+    <ProjectReference Include="../../Runtime.Temporal/WionAgent.Runtime.Temporal.csproj" />
+    <ProjectReference Include="../../Workers/Execution.Workflow.Worker/WionAgent.Execution.Workflow.Worker.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../Workers/Execution.Task.Worker/WionAgent.Execution.Task.Worker.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../Workers/Execution.Agent.Worker/WionAgent.Execution.Agent.Worker.csproj" />
+    <ProjectReference Include="../../Workers/DurableDispatch.Worker/WionAgent.DurableDispatch.Worker.csproj" />
+    <Compile Include="../Shared/*.cs" Link="Infrastructure/%(Filename)%(Extension)" />
+    <Compile Include="../../../Persistence/tests/MigrationProcess.cs" Link="Infrastructure/MigrationProcess.cs" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

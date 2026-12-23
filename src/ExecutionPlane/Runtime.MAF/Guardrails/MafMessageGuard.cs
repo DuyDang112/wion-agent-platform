@@ -1,34 +1,44 @@
 using Microsoft.Extensions.AI;
 using WionAgent.BuildingBlocks.Domain;
 using WionAgent.Runtime.Abstractions;
+using WionAgent.Runtime.Models;
 
 namespace WionAgent.Runtime.MAF;
 
-/// <summary>Prove the strict chat request consists only of immutable published
-/// instructions plus the exact validated task input. No textual transformations.</summary>
+/// <summary>
+/// Verifies chat messages against the published instructions and exact admitted input.
+/// </summary>
 internal static class MafMessageGuard
 {
     internal static Result<ChatMessage[]> Validate(
-        IEnumerable<ChatMessage> messages, MafPrompt expected)
+        IEnumerable<ChatMessage> messages,
+        ModelPrompt expected)
     {
         // At most three entries are materialized; a third is a protocol violation.
         var batch = messages.Take(3).ToArray();
         if (batch.Length != 2
             || !Matches(batch[0], ChatRole.System, expected.System)
             || !Matches(batch[1], ChatRole.User, expected.User))
+        {
             return Result<ChatMessage[]>.Failure(new Error(
                 "maf_message_profile_denied",
                 "The fully assembled request differs from the strict pinned prompt.",
                 ErrorKind.Forbidden));
+        }
 
         return Result<ChatMessage[]>.Success(batch);
     }
 
-    internal static Result<Unit> ValidateAssembled(IEnumerable<ChatMessage> messages, MafPrompt expected,
+    internal static Result<Unit> ValidateAssembled(
+        IEnumerable<ChatMessage> messages,
+        ModelPrompt expected,
         AgentContextSnapshot snapshot)
     {
         if (snapshot.Items.Count == 0)
+        {
             return Validate(messages, expected).IsSuccess ? Result<Unit>.Success(default) : Denied();
+        }
+
         var batch = messages.Take(4).ToArray();
         // SDK may insert the provider's user message before or after task. Both must
         // appear exactly once, no extra roles, tools or hidden content. Normalize the wire.
@@ -42,14 +52,14 @@ internal static class MafMessageGuard
         "maf_context_messages_denied", "The assembled messages differ from the authorized context.", ErrorKind.Forbidden));
 
     // Native providers may stamp metadata on messages. The final handoff strips
-    // metadata by rebuilding the approved pair from MafPrompt; content must
+    // metadata by rebuilding the approved pair from ModelPrompt; content must
     // contain exactly one text item, not hidden function/image/custom content.
     private static bool Matches(ChatMessage message, ChatRole role, string text) =>
         message.Role == role && message.Contents.Count == 1
         && message.Contents[0] is TextContent content
         && string.Equals(content.Text, text, StringComparison.Ordinal);
 
-    internal static ChatMessage[] CanonicalMessages(MafPrompt prompt) =>
+    internal static ChatMessage[] CanonicalMessages(ModelPrompt prompt) =>
         [new(ChatRole.System, prompt.System), new(ChatRole.User, prompt.User)];
 
     internal static Result<Unit> ValidateOptions(ChatOptions? options, string pinnedModel)

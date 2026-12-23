@@ -1,0 +1,92 @@
+<header class="page-hero">
+  <div><h1>Model catalog</h1><p>Platform model versions and immutable rate cards.</p></div>
+  <span class="hero-icon"><wa-icon name="layers" [size]="38" /></span>
+</header>
+@if (!admin()) {
+  <wa-status-panel reason="denied" (retry)="context.refresh()" />
+} @else {
+  <wa-register-model-form (registered)="setRegistered($event)" (checkCatalog)="refresh()" />
+  @if (registered(); as row) {
+    <section class="panel feature-card" aria-label="Registered version">
+      <h2>Registered version</h2>
+      <wa-model-identifiers [version]="row" />
+    </section>
+  }
+  @if (result(); as update) {
+    <p class="notice" [class.success]="update.success" [class.danger]="!update.success"
+      [attr.role]="update.success ? 'status' : 'alert'">{{ update.message }}</p>
+  }
+  @let versions = models.state();
+  @switch (versions.status) {
+    @case ('loading') { <wa-status-panel loadingLabel="Loading model catalog…" /> }
+    @case ('error') { <wa-status-panel [reason]="versions.reason" (retry)="context.refresh(); refresh()" /> }
+    @case ('ready') {
+      <section class="panel" aria-label="Model versions">
+        @if (!versions.value.length) {
+          <div class="directory-empty"><p>No model versions on this page.</p></div>
+        } @else {
+          <div class="table-scroll model-table" tabindex="0" role="region" aria-label="Model versions table">
+            <table>
+              <thead><tr><th scope="col">Version</th><th scope="col">USD per token</th><th scope="col">Platform status</th><th scope="col">Action</th></tr></thead>
+              <tbody>
+                @for (row of versions.value.slice(0, models.pageSize); track row.id) {
+                  <tr>
+                    <td><wa-model-identifiers [version]="row" /></td>
+                    <td>
+                      <dl class="model-layer-list">
+                        <div><dt>Input</dt><dd>{{ row.price.inputUsdPerToken | number:'1.0-12' }}</dd></div>
+                        <div><dt>Output</dt><dd>{{ row.price.outputUsdPerToken | number:'1.0-12' }}</dd></div>
+                        <div><dt>Cached input</dt><dd>{{ row.price.cachedInputUsdPerToken == null ? 'Unavailable' : (row.price.cachedInputUsdPerToken | number:'1.0-12') }}</dd></div>
+                      </dl>
+                      <small>Max {{ row.price.maximumUsd | number:'1.0-8' }} USD per call</small>
+                    </td>
+                    <td><span class="tag">{{ row.enabled ? 'Enabled' : 'Disabled' }}</span><small>Revision {{ row.revision }}</small></td>
+                    <td><wa-model-toggle [enabled]="row.enabled" [blocked]="toggle.busy()" enableLabel="Enable version"
+                      disableLabel="Disable version" (confirmed)="toggle.apply(row)" /></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+        @if (models.offset() || versions.value.length > models.pageSize) {
+          <wa-page-controls [offset]="models.offset()" [pageSize]="models.pageSize"
+            [hasMore]="versions.value.length > models.pageSize" (change)="models.offset.set($event)" />
+        }
+      </section>
+    }
+  }
+
+  <section aria-labelledby="catalog-audit-title">
+    <h2 id="catalog-audit-title" class="section-title">Catalog audit</h2>
+    @let events = audit.state();
+    @switch (events.status) {
+      @case ('loading') { <wa-status-panel loadingLabel="Loading catalog audit…" /> }
+      @case ('error') { <wa-status-panel [reason]="events.reason" (retry)="context.refresh(); audit.reload()" /> }
+      @case ('ready') {
+        <div class="panel">
+          @if (!events.value.length) {
+            <div class="directory-empty"><p>No catalog events on this page.</p></div>
+          } @else {
+            <div class="table-scroll model-table" tabindex="0" role="region" aria-label="Catalog audit table">
+              <table>
+                <thead><tr><th scope="col">Time (UTC)</th><th scope="col">Actor</th><th scope="col">Action</th>
+                  <th scope="col">Model version</th><th scope="col">Revision</th></tr></thead>
+                <tbody>
+                  @for (event of events.value.slice(0, audit.pageSize); track event.id) {
+                    <tr><td>{{ event.createdAt | date:'medium':'UTC' }}</td><td class="mono">{{ event.actor }}</td>
+                      <td>{{ event.action }}</td><td class="mono">{{ event.modelVersionId }}</td><td>{{ event.revision }}</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+          @if (audit.offset() || events.value.length > audit.pageSize) {
+            <wa-page-controls [offset]="audit.offset()" [pageSize]="audit.pageSize"
+              [hasMore]="events.value.length > audit.pageSize" (change)="audit.offset.set($event)" />
+          }
+        </div>
+      }
+    }
+  </section>
+}

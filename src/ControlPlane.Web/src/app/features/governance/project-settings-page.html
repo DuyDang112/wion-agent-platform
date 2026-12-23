@@ -1,0 +1,81 @@
+@if (project(); as scope) {
+  <header class="page-hero">
+    <div><h1>Project settings</h1><p>{{ scope.access.project.name }}</p></div>
+    <span class="hero-icon"><wa-icon name="workflow" [size]="38" /></span>
+  </header>
+
+  @if (!scope.access.admin) {
+    <wa-status-panel reason="denied" (retry)="retry()" />
+  } @else if (draft(); as settings) {
+    @if (notice()) { <p class="notice success" role="status">{{ notice() }}</p> }
+    @if (error()) { <p class="notice danger" role="alert">{{ error() }}</p> }
+    <form class="panel feature-card settings-form" aria-label="Project policy" (submit)="$event.preventDefault(); save()">
+      <h2>Project policy · Revision {{ settings.revision }}</h2>
+      <fieldset [disabled]="busy()">
+        <fieldset class="permission-options">
+          <legend>Run admission</legend>
+          <label><input #admissions type="checkbox" [checked]="settings.admissionsEnabled"
+            (change)="change('admissionsEnabled', admissions.checked)" /> Allow new runs</label>
+          <label><input #mutations type="checkbox" [checked]="settings.allowMutations"
+            (change)="change('allowMutations', mutations.checked)" /> Allow mutations</label>
+        </fieldset>
+        <div class="form-columns">
+          <label>Maximum run budget (USD)
+            <input #budget type="number" min="0" max="100" step="0.00000001" required [value]="settings.maxRunBudgetUsd"
+              (input)="change('maxRunBudgetUsd', budget.valueAsNumber)" />
+          </label>
+          <label>Maximum active runs
+            <input #active type="number" min="1" max="10000" step="1" required [value]="settings.maxActiveRuns"
+              (input)="change('maxActiveRuns', active.valueAsNumber)" />
+          </label>
+        </div>
+        <fieldset class="permission-options">
+          <legend>Allowed providers</legend>
+          <label><input #mock type="checkbox" [checked]="settings.allowMock" (change)="change('allowMock', mock.checked)" /> Mock</label>
+          <label><input #openAi type="checkbox" [checked]="settings.allowOpenAi"
+            (change)="change('allowOpenAi', openAi.checked)" /> OpenAI</label>
+          <label><input #anthropic type="checkbox" [checked]="settings.allowAnthropic"
+            (change)="change('allowAnthropic', anthropic.checked)" /> Anthropic</label>
+          <label><input #local type="checkbox" [checked]="settings.allowLocal" (change)="change('allowLocal', local.checked)" /> Local</label>
+        </fieldset>
+        <label><span id="default-provider-label">Default provider</span>
+          <select #provider aria-labelledby="default-provider-label" (change)="change('defaultProvider', provider.value)">
+            <option value="mock" [selected]="settings.defaultProvider === 'mock'">Mock</option>
+            <option value="openai" [selected]="settings.defaultProvider === 'openai'">OpenAI</option>
+          </select>
+        </label>
+      </fieldset>
+
+      @if (latest(); as current) {
+        <section class="confirm-box" aria-label="Saved settings">
+          <h3>Saved revision {{ current.revision }}</h3>
+          <dl class="key-values">
+            <div><dt>Admission</dt><dd>{{ current.admissionsEnabled ? 'Open' : 'Paused' }}</dd></div>
+            <div><dt>Mutation policy</dt><dd>{{ current.allowMutations ? 'Allowed' : 'Disabled' }}</dd></div>
+            <div><dt>Run limits</dt><dd>{{ current.maxRunBudgetUsd }} USD and {{ current.maxActiveRuns }} active runs</dd></div>
+            <div><dt>Default provider</dt><dd>{{ current.defaultProvider }}</dd></div>
+            <div><dt>Provider flags</dt><dd>
+              Mock {{ current.allowMock ? 'on' : 'off' }} · OpenAI {{ current.allowOpenAi ? 'on' : 'off' }} ·
+              Anthropic {{ current.allowAnthropic ? 'on' : 'off' }} · Local {{ current.allowLocal ? 'on' : 'off' }}
+            </dd></div>
+          </dl>
+          <div class="actions">
+            <button class="button" type="button" [disabled]="busy()" (click)="resolve(true)">Keep my changes</button>
+            <button class="button subtle" type="button" [disabled]="busy()" (click)="resolve(false)">Load saved settings</button>
+          </div>
+        </section>
+      } @else if (needsReview()) {
+        <button class="button" type="button" [disabled]="busy()" (click)="readLatest()">Read saved settings</button>
+      } @else {
+        <button class="button primary" type="submit" [disabled]="busy() || !dirty()">Save settings</button>
+      }
+    </form>
+  } @else {
+    @let result = state();
+    @if (result.status === 'error') {
+      <wa-status-panel [reason]="result.reason" (retry)="retry()" />
+    } @else {
+      <wa-status-panel loadingLabel="Loading project settings…" />
+    }
+  }
+}

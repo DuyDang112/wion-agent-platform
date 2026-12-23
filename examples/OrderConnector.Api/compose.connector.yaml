@@ -1,0 +1,10 @@
+services:
+  connector-demo:
+    profiles: [connector-demo]
+    build:
+      context: ../..
+      target: connector
+    image: wionagent/connector-demo-v21:local
+    environment:
+      ASPNETCORE_URLS: "http://0.0.0.0:8080"
+    restart: on-failure

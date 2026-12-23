@@ -1,0 +1,11 @@
+.model-table table { min-width: 45rem; }
+.model-table td { vertical-align: top; }
+.model-table small, wa-model-identifiers small { display: block; }
+.model-identifiers { margin: .45rem 0 0; }
+.model-identifiers dt { font-size: .73rem; color: var(--muted); }
+.model-identifiers dd { margin: 0 0 .15rem; }
+.model-layer-list { display: grid; gap: .3rem; margin: 0; }
+.model-layer-list div { display: flex; flex-wrap: wrap; gap: .25rem .55rem; }
+.model-layer-list dt { color: var(--muted); }
+.model-layer-list dd { margin: 0; font-weight: 750; }
+.model-credential-form { max-width: 38rem; }

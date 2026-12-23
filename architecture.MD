@@ -4,15 +4,14 @@
 - [v2.1 architecture, package boundaries, ERDs and sequence diagrams](docs/V2.1.md)
 - [v2.0 foundation system architecture and execution mechanics](docs/WIONAGENT.md#2-architecture-and-data-model)
 
-The v2.3 candidate hosts the existing workflow, activity and tool pools in a
-single Execution.Task.Worker application. Execution.Agent.Worker retains agent
-execution and DurableDispatch.Worker independently delivers durable commands.
-The [Task Worker deployment guide](src/ExecutionPlane/Workers/Execution.Task.Worker/README.md)
-describes the pool credentials and resource limits.
+Execution.Agent.Worker polls the agent queue. Execution.Task.Worker uses
+the `task` pool to poll both the workflow and task queue families with
+independent capacity. Durable Dispatch delivers commands from
+the PostgreSQL outbox. See the [Execution Plane architecture](src/ExecutionPlane/architecture.md).
 
 ## Declarative task dispatch
 
-The immutable graph resolves a task alias to an existing activity route.
+The immutable graph keeps each task node and pins its task kind.
 The Task Worker checks its lease and resolves the prepared artifact before
 executing the pinned task. The journal independently verifies the output,
 receipt where required, and live task grant before it advances the cursor.
@@ -30,7 +29,7 @@ sequenceDiagram
     C->>P: Commit admission and start command
     D->>P: Claim outbox command
     D->>T: Start existing workflow type and ID
-    T->>W: Existing pool and activity name
+    T->>W: Execute task activity on the task queue
     W->>P: Bind attempt, prepare input and check task pin
     alt HTTP or registered MCP
         W->>P: Commit send-once claim

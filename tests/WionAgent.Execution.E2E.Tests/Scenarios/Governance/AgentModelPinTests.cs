@@ -1,10 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
-using WionAgent.Execution.E2E.Tests.Infrastructure;
-using WionAgent.Runtime.Abstractions.Execution;
+using WionAgent.Business.OrderManagement;
+using WionAgent.Execution.Tests.Infrastructure;
+using WionAgent.Runtime.Infrastructure;
 using WionAgent.Workflow.Definitions;
 using Xunit;
-using static WionAgent.Execution.E2E.Tests.Scenarios.Governance.GovernanceTestApi;
+using static WionAgent.ControlPlane.Tests.GovernanceTestApi;
 
 namespace WionAgent.Execution.E2E.Tests.Scenarios.Governance;
 
@@ -20,13 +21,11 @@ public sealed class AgentModelPinTests(ExecutionFixture fixture)
         var registration = new { provider = "mock", inputUsdPerToken = .000008m, outputUsdPerToken = .000009m, cachedInputUsdPerToken = 0m };
         var registered = await Body(api.Client.PostAsJsonAsync("v1/platform/model-versions", registration));
         var id = registered.GetProperty("id").GetGuid();
-        var a = new CapabilityDefinition { Name = "price-a", Kind = "agent", Instruction = DefaultExecutionProfile.Instruction,
-            InputSchema = DefaultExecutionProfile.InputSchema, OutputSchema = DefaultExecutionProfile.OutputSchema,
-            ModelVersionId = DefaultExecutionProfile.Model };
+        var a = OrderManagementModule.Advisor with { Name = "price-a", ModelVersionId = BuiltInModelCatalog.MockVersionId };
         var b = a with { Name = "price-b", ModelVersionId = id };
         var workflow = new WorkflowDefinition
         {
-            Name = "agent-model-pins", Version = 1, Entrypoint = "a", InputSchema = DefaultExecutionProfile.InputSchema,
+            Name = "agent-model-pins", Version = 1, Entrypoint = "a", InputSchema = a.InputSchema,
             MaxCostUsd = .05m, MaxModelCalls = 2,
             Nodes = [new() { Id = "a", Type = "agent", Uses = a.Reference, Next = "b" },
                 new() { Id = "b", Type = "agent", Uses = b.Reference, Next = "done" },

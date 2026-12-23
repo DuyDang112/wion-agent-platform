@@ -1,3 +1,9 @@
 # Runtime.Temporal
 
-DynamicWorkflow only; deterministic control flow, native approval timer/Signal/Update, actual activity metadata and engine client. No direct DB or connector calls in workflow.
+`DynamicWorkflow` runs `dag-v5` plans with deterministic control flow,
+native approval timers and Signal/Update handlers. Database and connector
+I/O runs in activities or the dispatcher.
+
+Task Worker hosts separate Temporal workers for workflow/control and task
+execution. They share project discovery and a Temporal client. Each
+queue retains its own activity registrations and slot limits.

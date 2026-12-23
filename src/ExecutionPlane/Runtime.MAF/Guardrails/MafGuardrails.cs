@@ -3,6 +3,7 @@ using System.Text.Json;
 using WionAgent.BuildingBlocks.Application;
 using WionAgent.BuildingBlocks.Domain;
 using WionAgent.Runtime.Abstractions;
+using WionAgent.Runtime.Models;
 
 namespace WionAgent.Runtime.MAF;
 
@@ -47,7 +48,7 @@ internal sealed class MafGuardrails(IJsonSchemaValidator validator)
         return Ok();
     }
 
-    internal Result<Unit> ValidatePrompt(MafPrompt prompt)
+    internal Result<Unit> ValidatePrompt(ModelPrompt prompt)
     {
         // Cheap conservative text-size preflight. This is BYTES, not tokens,
         // and excludes JSON envelope/role escaping. The GatewayChatClient must

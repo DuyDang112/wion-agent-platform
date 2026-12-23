@@ -1,0 +1,18 @@
+include:
+  - ../../deploy/Platform.Provisioning/compose.yaml
+  - compose.control.services.yaml
+services:
+  postgres:
+    extends:
+      file: ../../compose.infrastructure.yaml
+      service: postgres
+  postgres-roles:
+    extends:
+      file: ../../compose.infrastructure.yaml
+      service: postgres-roles
+  database-migrations:
+    extends:
+      file: ../../compose.infrastructure.yaml
+      service: database-migrations
+volumes:
+  postgres-data:

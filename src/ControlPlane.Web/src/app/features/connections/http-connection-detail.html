@@ -1,0 +1,56 @@
+<div class="actions">
+  <button type="button" class="button" (click)="reload()">Refresh connection</button>
+</div>
+@if (change(); as result) {
+  <p class="notice" [class.danger]="result.failed" [attr.role]="result.failed ? 'alert' : 'status'">{{ result.message }}</p>
+}
+@let view = state();
+@switch (view.status) {
+  @case ('loading') { <wa-status-panel loadingLabel="Loading connection versions…" /> }
+  @case ('error') { <wa-status-panel [reason]="view.reason" (retry)="reload()" /> }
+  @case ('ready') {
+    @let metadata = view.value;
+    @let connection = metadata.connection;
+    @let version = selected();
+    <section class="panel feature-card" aria-label="Connection metadata">
+      <h2>{{ connection.name }}</h2>
+      <p>{{ connection.enabled ? 'Enabled' : 'Disabled' }} · Revision {{ connection.revision }}</p>
+      @if (metadata.credentialVersionId) {
+        <p>Credential stored for version ID <code class="mono">{{ metadata.credentialVersionId }}</code></p>
+      } @else {
+        <p>No stored credential</p>
+      }
+      <label>Connection version
+        <select #picker (change)="selectedId.set(picker.value)">
+          <option value="" [selected]="!version">Select a version</option>
+          @for (item of metadata.versions; track item.versionId) {
+            <option [value]="item.versionId" [selected]="version?.versionId === item.versionId">
+              {{ connection.name }}@{{ item.version }}{{ item.versionId === metadata.credentialVersionId ? ' · credential bound' : '' }}
+            </option>
+          }
+        </select>
+      </label>
+      @if (!metadata.versions.length) { <p>No connection versions on this page.</p> }
+      @if (offset() || metadata.hasMore) {
+        <wa-page-controls [offset]="offset()" [pageSize]="pageSize" [hasMore]="metadata.hasMore" (change)="page($event)" />
+      }
+      @if (version) {
+        <ul class="compact-list">
+          <li><strong>Origin</strong> <span>{{ version.origin }}</span></li>
+          <li><strong>Authentication</strong> <span>{{ version.authenticationType }}</span></li>
+          <li><strong>Version ID</strong> <code class="mono">{{ version.versionId }}</code></li>
+          <li><strong>Digest</strong> <code class="mono">{{ version.digest }}</code></li>
+        </ul>
+      }
+    </section>
+    @if (scope().admin) {
+      <wa-http-connection-controls [path]="path()" [connection]="connection" [version]="version"
+        [credentialVersionId]="metadata.credentialVersionId" (changed)="changed($event)" />
+    }
+    @if (version) {
+      @for (item of [version]; track item.versionId) {
+        <wa-http-operation-list [path]="path()" [version]="item" [admin]="scope().admin" />
+      }
+    }
+  }
+}

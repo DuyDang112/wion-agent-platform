@@ -11,7 +11,8 @@ public sealed partial class PostgresOutbox
     {
         await using var c = await Db.OpenAsync(db, env.Scope, ct);
         await using var tx = await c.BeginTransactionAsync(ct);
-        if (!await auth.CredentialAsync(c, tx, env.Scope, "dispatch", ct)) throw new UnauthorizedAccessException();
+        if (!await auth.CredentialAsync(c, tx, env.Scope, "dispatch", ct))
+            throw new UnauthorizedAccessException();
         var fence = Guid.NewGuid();
         await using var cmd = Db.Command(c, tx, env.Scope, Guid.Empty, """
             WITH candidate AS (
@@ -28,7 +29,8 @@ public sealed partial class PostgresOutbox
             """, ("fence", fence));
         var rows = new List<ProjectionCandidate>();
         await using (var reader = await cmd.ExecuteReaderAsync(ct))
-            while (await reader.ReadAsync(ct)) rows.Add(new(reader.GetGuid(0), reader.GetString(1), fence));
+            while (await reader.ReadAsync(ct))
+                rows.Add(new(reader.GetGuid(0), reader.GetString(1), fence));
         await tx.CommitAsync(ct);
         return rows;
     }
@@ -36,7 +38,8 @@ public sealed partial class PostgresOutbox
     public async Task MarkCheckedAsync(ProjectionCandidate candidate, CancellationToken ct)
     {
         await using var c = await Db.OpenAsync(db, env.Scope, ct);
-        if (!await auth.CredentialAsync(c, null, env.Scope, "dispatch", ct)) throw new UnauthorizedAccessException();
+        if (!await auth.CredentialAsync(c, null, env.Scope, "dispatch", ct))
+            throw new UnauthorizedAccessException();
         await using var cmd = Db.Command(c, null, env.Scope, candidate.RunId, """
             UPDATE execution.runs SET projection_checked_at=clock_timestamp(),projection_lease=NULL,projection_lease_until=NULL
             WHERE org=@org AND project=@project AND run_id=@run AND projection_lease=@fence
@@ -48,33 +51,46 @@ public sealed partial class PostgresOutbox
     {
         if (observation.Status is not (RunStatus.Completed or RunStatus.Failed or RunStatus.Canceled or RunStatus.TimedOut))
         {
-            await MarkCheckedAsync(candidate, ct); return;
+            await MarkCheckedAsync(candidate, ct);
+            return;
         }
         await using var c = await Db.OpenAsync(db, env.Scope, ct);
         await using var tx = await c.BeginTransactionAsync(ct);
-        if (!await auth.CredentialAsync(c, tx, env.Scope, "dispatch", ct)) throw new UnauthorizedAccessException();
+        if (!await auth.CredentialAsync(c, tx, env.Scope, "dispatch", ct))
+            throw new UnauthorizedAccessException();
         var run = observation.Handle.RunId;
-        if (candidate.RunId != run || candidate.EngineRunId != observation.Handle.TemporalRunId) return;
-        string state; decimal held; bool toolUncertain;
+        if (candidate.RunId != run || candidate.EngineRunId != observation.Handle.TemporalRunId)
+            return;
+        string state;
+        decimal held;
+        bool receiptUncertain;
         await using (var cmd = Db.Command(c, tx, env.Scope, run, """
             SELECT status,reserved_usd,EXISTS(SELECT 1 FROM execution.tool_calls t
               WHERE t.org=@org AND t.project=@project AND t.run_id=@run AND t.state IN ('dispatching','unknown'))
+              OR EXISTS(SELECT 1 FROM execution.step_executions s
+                WHERE s.org=@org AND s.project=@project AND s.run_id=@run AND s.state='needs_reconciliation')
             FROM execution.runs WHERE org=@org AND project=@project AND run_id=@run
             AND temporal_run_id=@engine AND projection_lease=@fence AND projection_lease_until>clock_timestamp() FOR UPDATE
             """, ("engine", candidate.EngineRunId), ("fence", candidate.Fence)))
         await using (var r = await cmd.ExecuteReaderAsync(ct))
         {
-            if (!await r.ReadAsync(ct)) return; state = r.GetString(0); held = r.GetDecimal(1); toolUncertain = r.GetBoolean(2);
+            if (!await r.ReadAsync(ct))
+                return;
+            state = r.GetString(0);
+            held = r.GetDecimal(1);
+            receiptUncertain = r.GetBoolean(2);
         }
-        if (state is not ("accepted" or "running" or "cancel_requested")) return;
+        if (state is not ("accepted" or "running" or "cancel_requested"))
+            return;
         // A completed engine without a verified FinishRun result is not successful business output.
-        var status = toolUncertain || held > 0 || observation.Status == RunStatus.Completed ? "needs_reconciliation" :
+        var status = receiptUncertain || held > 0 || observation.Status == RunStatus.Completed ? "needs_reconciliation" :
             state == "cancel_requested" || observation.Status == RunStatus.Canceled ? "canceled" : "failed";
         var result = new WorkflowExecutionResult(run, status, null, status == "canceled" ? "run_canceled" : "engine_terminal_without_finalization");
         await using (var cmd = Db.Command(c, tx, env.Scope, run, """
             UPDATE execution.runs SET status=@status,dynamic_next=NULL,result_json=@result,finished_at=clock_timestamp(),revision=revision+1,projection_lease=NULL,projection_lease_until=NULL
             WHERE org=@org AND project=@project AND run_id=@run
-            """, ("status", status), ("result", JsonSerializer.Serialize(result)))) await cmd.ExecuteNonQueryAsync(ct);
+            """, ("status", status), ("result", JsonSerializer.Serialize(result))))
+            await cmd.ExecuteNonQueryAsync(ct);
         await ProjectInterruptedStepsAsync(c, tx, run, status, result.ErrorCode!, ct);
         await tx.CommitAsync(ct);
     }

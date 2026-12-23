@@ -1,0 +1,21 @@
+# Loopback development profile for the Console discovery workspace.
+services:
+  control-plane-host:
+    environment:
+      WION_TASK_HTTP_ORIGINS: http://connector-demo:8080
+      WION_TASK_ALLOW_LOCAL_HTTP: "true"
+    ports: !override ["127.0.0.1:${WION_DEMO_API_PORT:-18090}:8080"]
+  task-worker:
+    environment:
+      WION_TASK_HTTP_ORIGINS: http://connector-demo:8080
+      WION_TASK_ALLOW_LOCAL_HTTP: "true"
+      WION_ENABLE_MUTATIONS: "false"
+  agent-worker:
+    environment:
+      WION_ENABLE_OPENAI: "false"
+      WION_ENABLE_ANTHROPIC: "false"
+      WION_MOCK_FAULT: ""
+  connector-demo:
+    profiles: !reset []
+    environment:
+      WION_DEMO_TASK_TOKEN: "${WION_DEMO_TASK_TOKEN:-local-synthetic-connector-token-change-me}"

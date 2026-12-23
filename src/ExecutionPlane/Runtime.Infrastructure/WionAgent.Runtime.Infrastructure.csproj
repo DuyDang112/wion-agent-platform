@@ -1,8 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><RootNamespace>WionAgent.Runtime.Infrastructure</RootNamespace><AssemblyName>WionAgent.Runtime.Infrastructure</AssemblyName></PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../Runtime.Core/WionAgent.Runtime.Core.csproj" />
+    <ProjectReference Include="../Runtime.Tools/WionAgent.Runtime.Tools.csproj" />
     <ProjectReference Include="../../Persistence/Persistence.PostgreSql/WionAgent.Persistence.PostgreSql.csproj" />
-    <ProjectReference Include="../../Workflow/Workflow.Compiler/WionAgent.Workflow.Compiler.csproj" />
+    <ProjectReference Include="../../Workflow/Workflow.Planning/WionAgent.Workflow.Planning.csproj" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../Runtime.Abstractions/WionAgent.Runtime.Abstractions.csproj" />
     <PackageReference Include="Npgsql" />

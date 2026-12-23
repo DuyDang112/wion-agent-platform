@@ -1656,6 +1656,58 @@ namespace WionAgent.Database.Migrations.Migrations
                         });
                 });
 
+            modelBuilder.Entity("WionAgent.Persistence.PostgreSql.Entities.ParallelActivationRow", b =>
+                {
+                    b.Property<Guid>("Org")
+                        .HasColumnType("uuid")
+                        .HasColumnName("org")
+                        .HasColumnOrder(1);
+
+                    b.Property<Guid>("Project")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project")
+                        .HasColumnOrder(2);
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id")
+                        .HasColumnOrder(3);
+
+                    b.Property<string>("ForkId")
+                        .HasColumnType("text")
+                        .HasColumnName("fork_id")
+                        .HasColumnOrder(4);
+
+                    b.Property<DateTimeOffset>("ActivatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("activated_at")
+                        .HasColumnOrder(8)
+                        .HasDefaultValueSql("clock_timestamp()");
+
+                    b.Property<string>("InputRef")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("input_ref")
+                        .HasColumnOrder(7);
+
+                    b.Property<string>("JoinId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("join_id")
+                        .HasColumnOrder(5);
+
+                    b.Property<string>("PredecessorId")
+                        .HasColumnType("text")
+                        .HasColumnName("predecessor_id")
+                        .HasColumnOrder(6);
+
+                    b.HasKey("Org", "Project", "RunId", "ForkId")
+                        .HasName("parallel_activations_pkey");
+
+                    b.ToTable("parallel_activations", "execution");
+                });
+
             modelBuilder.Entity("WionAgent.Persistence.PostgreSql.Entities.PlatformModelAuditRow", b =>
                 {
                     b.Property<long>("Id")
@@ -3273,6 +3325,16 @@ namespace WionAgent.Database.Migrations.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
                         .HasConstraintName("outbox_org_project_run_id_fkey");
+                });
+
+            modelBuilder.Entity("WionAgent.Persistence.PostgreSql.Entities.ParallelActivationRow", b =>
+                {
+                    b.HasOne("WionAgent.Persistence.PostgreSql.Entities.RunsRow", null)
+                        .WithMany()
+                        .HasForeignKey("Org", "Project", "RunId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("parallel_activations_org_project_run_id_fkey");
                 });
 
             modelBuilder.Entity("WionAgent.Persistence.PostgreSql.Entities.PlatformModelAuditRow", b =>

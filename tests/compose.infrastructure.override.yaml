@@ -1,0 +1,9 @@
+services:
+  postgres:
+    ports:
+      - "127.0.0.1:${WION_TEST_POSTGRES_PORT:-55434}:5432"
+  temporal:
+    ports: !override
+      - "127.0.0.1:${WION_TEST_TEMPORAL_PORT:-57235}:7233"
+  database-migrations:
+    image: !reset null

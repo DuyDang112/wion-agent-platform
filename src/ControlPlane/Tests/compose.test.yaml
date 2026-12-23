@@ -1,0 +1,7 @@
+services:
+  database-migrations:
+    image: !reset null
+  platform-provisioning:
+    image: !reset null
+  control-plane-host:
+    image: !reset null

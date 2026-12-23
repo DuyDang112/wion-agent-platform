@@ -24,9 +24,9 @@ production rollout. It is not a certification or a throughput guarantee.
 - [12. Operations and production readiness](#12-operations-and-production-readiness)
 - [13. Engineering decisions and roadmap](#13-engineering-decisions-and-roadmap)
 
-The v2.3 fleet uses [Execution.Task.Worker](../src/ExecutionPlane/Workers/Execution.Task.Worker/README.md)
-for the workflow, activity and tool pools. The layout below describes the
-historical v2.0 deployment from before worker consolidation.
+The current [Execution Plane](../src/ExecutionPlane/README.md) runs separate
+Workflow, Task, Agent and Durable Dispatch processes. The v2.0 architecture
+below documents the historical deployment.
 
 ## 1. Scope and system principles
 
@@ -73,7 +73,7 @@ are outstanding. See §12.
 
 ```mermaid
 flowchart TB
-    H[Human or future UI / Swagger] --> CP[ControlPlane.Api]
+    H[Human or future UI / Swagger] --> CP[ControlPlane.Host]
     S[Project service account] --> CP
     IDP[OIDC identity provider] --> CP
     CP --> IAM[Live identity and membership]
@@ -84,17 +84,13 @@ flowchart TB
     A --> DB
     DB --> D[DurableDispatch.Worker replicas]
     D --> T[Temporal namespace]
-    T --> W[Workflow.Worker replicas]
-    T --> X[Activity.Worker replicas]
-    T --> G[Agent.Worker replicas / MAF]
-    T --> U[Tool.Worker replicas]
+    T -->|workflow and task queues| W[Execution.Task.Worker replicas]
+    T -->|agent queue| G[Execution.Agent.Worker replicas / MAF]
     W --> DB
-    X --> DB
     G --> M[ModelGateway / model claim]
     M --> DB
     M --> L[Mock or pinned OpenAI]
-    U --> DB
-    U --> F[Scoped IToolInvoker]
+    W --> F[Scoped IToolInvoker]
     G --> F
     F --> K[Trusted HTTP / MCP connectors]
     D --> DB
@@ -112,45 +108,62 @@ a per-project process. No external RPC in a SQL transaction.
 ```text
 src/
   BuildingBlocks/           Common result/domain primitives
-  Workflow/                Definitions, Compiler, Serialization
+  Workflow/                Definitions, Planning, Serialization
   ControlPlane/
-    ControlPlane.Api/      Vertical slices: Organizations, Memberships,
-                           ProjectSettings, ModelCatalog, Governance,
-                           Authoring, Drafts, Deployments, Runs, FinOps…
-    ControlPlane.Bootstrap/
+    ControlPlane.Host/      HTTP host and module composition
+    ControlPlane.Contracts/  In-process module contracts
+    Modules/               Definitions, Resources, Governance, Deployment
+    Tests/                 Module integration, architecture and browser tests
+  ControlPlane.Web/         Angular Control Plane Console
   ExecutionPlane/
     Runtime.Abstractions/  Stable execution contracts, identity
+    Runtime.Core/         Step lifecycle and graph rules
     Runtime.Infrastructure/ PostgreSQL + security + publication + accounting
     Runtime.MAF/          Agent runtime, native middleware, GatewayChatClient
+    Runtime.Models/       Metered model gateway, provider protocol, capacity
+    Runtime.Tools/        Governed tool gateway and prepared adapter contracts
+    Runtime.Tasks/        Pinned task execution and deterministic rules
     Runtime.Temporal/     Generic deterministic interpreter + activity bindings
     Workers/
-      Workflow.Worker/
-      Activity.Worker/
-      Agent.Worker/
-      Tool.Worker/
+      Execution.Task.Worker/
+      Execution.Agent.Worker/
       DurableDispatch.Worker/
 src/SDK/                  Trusted Business.Sdk
 modules/                  Business.OrderManagement demo module
 definitions/              YAML equivalents, agents and workflows
 examples/                 Local HTTP/MCP connector and HTTP-only demo clients
-deploy/                   PostgreSQL, K8s and monitoring templates
+deploy/                   Platform.Provisioning, PostgreSQL, K8s and monitoring
 tests/                    Compiler/runtime unit, real-infra E2E and smoke
 ```
 
+The [Execution Plane source layout](../src/ExecutionPlane/architecture.md#source-layout)
+maps each runtime project to its responsibility folders.
+
 ```mermaid
 flowchart LR
-    API[ControlPlane.Api] --> INF[Runtime.Infrastructure]
-    API --> COMP[Workflow.Compiler]
-    API --> SER[Workflow.Serialization]
-    API --> SDK[Business.Sdk / module]
-    BOOT[ControlPlane.Bootstrap] --> INF
+    API[ControlPlane.Host] --> INF[Runtime.Infrastructure]
+    API --> COMP[Workflow.Planning]
+    API --> CPM[Control Plane modules]
+    CPM --> SER[Workflow.Serialization]
+    CPM --> SDK[Business.Sdk / module]
+    PROV[Platform.Provisioning] --> INF
     W[Worker composition roots] --> INF
     W --> TEMP[Runtime.Temporal]
+    W --> CORE[Runtime.Core]
     W --> MAF[Runtime.MAF / Agent host only]
+    W --> MOD[Runtime.Models / Agent host only]
+    W --> TASK[Runtime.Tasks / Task host only]
     W --> SDK
     TEMP --> ABS[Runtime.Abstractions]
     MAF --> ABS
+    MAF --> MOD
+    MOD --> ABS
+    TASK --> ABS
+    INF --> TOOL[Runtime.Tools]
+    TOOL --> ABS
     INF --> ABS
+    INF --> CORE
+    CORE --> ABS
     INF --> COMP
     COMP --> DEF[Workflow.Definitions]
     SER --> DEF
@@ -163,25 +176,27 @@ flowchart LR
 The feature slice owns endpoint, DTO and query/command services; shared
 persistence/authentication remains infrastructure. Bounded EF no-tracking
 queries and parameterized Npgsql commands; no arbitrary generic CRUD.
-Infrastructure does not reference ControlPlane.Api or worker hosts.
+Infrastructure does not reference ControlPlane.Host or worker hosts.
 
 ### Package responsibilities
 
 | Package | Responsibility |
 |---|---|
-| Workflow.Definitions / Workflow.Compiler / Workflow.Serialization | Contract, deterministic plan and strict YAML |
+| Workflow.Definitions / Workflow.Planning / Workflow.Serialization | Contract, deterministic plan and strict YAML |
 | Business.Sdk / Business.OrderManagement | Typed declarations and trusted read-only handlers, example integration |
 | Runtime.Abstractions | Scope, result/receipt, execution and provider contracts |
+| Runtime.Core | Step orchestration and workflow rules across persistence boundaries |
 | Runtime.Infrastructure | Scoped persistence, catalog/entitlement, authorization, artifacts, FinOps, durable outbox and connectors |
 | Runtime.MAF | Native context/chat/agent middleware; metered GatewayChatClient; no concrete PostgreSQL/Temporal dependency |
+| Runtime.Models | Metered inference, provider preflight protocol, and local capacity |
+| Runtime.Tools | Governed tool invocation, adapter dispatch, and receipt coordination |
+| Runtime.Tasks | Pinned task executor selection and deterministic evaluation |
 | Runtime.Temporal | Deterministic generic workflow, activities and shared polling |
-| Workflow.Worker | Workflow tasks and control activities |
-| Activity.Worker | Trusted typed activity handlers |
-| Agent.Worker | MAF and metered provider client composition |
-| Tool.Worker | Registered tool connector composition and mutation gate |
+| Execution.Task.Worker | Workflow tasks and control activities on the workflow queue, pinned task handlers and governed connectors on the task queue |
+| Execution.Agent.Worker | MAF and metered provider client composition |
 | DurableDispatch.Worker | Independent PostgreSQL outbox/Temporal delivery and terminal projection |
-| ControlPlane.Api | Vertical slice HTTP management and run operations; no direct provider send |
-| ControlPlane.Bootstrap | One-shot trusted operator provisioning |
+| ControlPlane.Host | Vertical slice HTTP management and run operations; no direct provider send |
+| Platform.Provisioning | One-shot deployment job for initial tenant and worker metadata |
 | OrderConnector.Api | Synthetic local HTTP/MCP example |
 
 ### Logical ERD — directory, model catalog and immutable snapshots
@@ -323,7 +338,7 @@ month. UTC claim month is fixed at reserve, not recomputed at settlement.
 sequenceDiagram
     autonumber
     participant Client
-    participant API as ControlPlane.Api
+    participant API as ControlPlane.Host
     participant DB as PostgreSQL
     participant D as DurableDispatch.Worker
     participant T as Temporal
@@ -373,7 +388,7 @@ Python 3 standard library for HTTP demos. Use only disposable local resources.
 From repository root:
 
 ```bash
-docker compose up -d --build
+docker compose up -d --build --wait
 docker compose ps -a
 ```
 
@@ -405,18 +420,11 @@ Seed organization ID `10000000-0000-4000-8000-000000000001`, project ID
 versions to a newly provisioned seed organization/project; normal API-created
 tenants default to an explicit mock entitlement (if enabled upstream) and
 mock-only provider policy. Rerunning bootstrap never reenables revoked grants.
-All HTTP demos use API, not DB/admin credentials.
-
-```bash
-python3 examples/control-plane/demo.py
-python3 examples/control-plane/multi_tenant_demo.py
-python3 examples/control-plane/enterprise_governance_demo.py
-```
-
-The first exercises the seeded collaboration (three mock calls, USD 0.00552);
-the second identical project/run IDs in two orgs; the third global registered
-rate card, parent/child grants, service token, monthly budgets and disable/replay
-(three calls, USD 0.001104). Repeated demos allocate project assignments; see §12.
+The [declarative refund demo](../examples/declarative-refund/README.md) uses
+the HTTP API to provision scoped task versions and exercise the Agent and Task
+Workers. Multi-tenant isolation, rate cards, service tokens and budgets are
+covered by the [regression suite](../tests/README.md). Repeated demo runs
+allocate project assignments. See §12.
 For mutation examples enable project allowMutations and worker
 WION_ENABLE_MUTATIONS=true in the isolated demo; exact approval still required.
 
@@ -426,10 +434,10 @@ Let O = /v1/organizations/{org}; P = O/projects/{project}. Platform admin
 POST /v1/organizations with `{"id":"<uuid>","name":"Commerce","budgetUsd":100}`.
 Org admin POST O/projects with `{"id":"<uuid>","name":"Orders","budgetUsd":20}`.
 The transaction provisions settings, budgets, scoped pins, permitted mock grant,
-worker assignments and audit. No worker restart. Retrieve
-GET P/catalog/examples/order-agent-collaboration; submit the returned JSON as-is
+worker assignments and audit. Follow [the v2.3 authoring flow](V2.3.md#authoring-and-execution)
+to publish, grant and pin the referenced tasks. Submit the imported YAML bundle
 to POST P/workflows/validate and POST P/workflows/publish. With operator role,
-POST P/runs:
+POST P/runs.
 
 ```json
 {"runId":"<fresh UUID>","deploymentId":"<published UUID>","budgetUsd":0.05,"input":{"orderId":"ORD-1001"}}
@@ -438,7 +446,7 @@ POST P/runs:
 Poll GET P/runs/{runId}; after completed, GET P/runs/{runId}/output and
 P/finops/runs/{runId}/ledger. Retrying with identical ID/payload returns the
 admission receipt; changed input or budget is conflict. Use fresh IDs for a
-new execution. All 12 embedded examples and YAML/C# authoring remain available.
+new execution.
 
 ## 4. Tenant identity and permissions
 
@@ -631,7 +639,6 @@ indicator. Page the full entitlement list (1–100, default 50) for all entries.
 | PUT | O/model-entitlements/{modelVersionId} | org admin |
 | GET | P/model-entitlements | read |
 | PUT | P/model-entitlements/{modelVersionId} | project admin / org admin |
-| GET | P/model-versions | read (alias of project entitlements) |
 | GET | P/models | read (provider availability) |
 
 1. Platform admin POST K:
@@ -672,15 +679,15 @@ An omitted modelVersionId means the built-in for the requested provider
 grants. The current default is provider-level, not an automatically selected
 custom/latest catalog version. Explicit custom versions require selection and
 matching provider. New grants/price versions do not alter existing deployments.
-Old v1.9 POST/PUT P/governance/model-versions routes are intentionally removed:
-a project admin must not create a globally runnable model or price card.
-P/model-versions remains a read alias; client code must adopt the new routes.
+Platform admins register model and price versions. Project admins manage grants
+to exact versions. The project authoring client reads P/model-entitlements.
 
 ### Switch to the actual OpenAI adapter (opt-in)
 
-The shipped model is the exact snapshot in DefaultExecutionProfile.RealModelName;
-mock and real adapter names, limits and conservative pricing are fixed code
-contracts. Test with mock first. Configure Agent.Worker WION_ENABLE_OPENAI=true.
+The shipped OpenAI version is the immutable catalog snapshot seeded by
+migration 004. The catalog owns its price and version ID. The adapter enforces
+the model and request limits. Test with mock first, then configure
+`WION_ENABLE_OPENAI=true` in the Agent Worker.
 Review the existing provider pricing/contract; choose the built-in model ID
 `50000000-0000-4000-8000-000000000002` or a registered real version.
 Grant it at both org and project via the above APIs. Enable allowOpenAi in
@@ -704,7 +711,7 @@ part of the supplied test suite. The v2.1 host API key fallback is removed. Expl
 YAML and C# business definitions use the same WorkflowDefinition / CapabilityDefinition records. A UI can use authenticated draft CRUD and validate/publish APIs. It never edits a published manifest or posts executable C# source. Drafts are mutable by CAS; published versions are immutable.
 
 1. Resolve a capability reference (name@positive version) to exact content ID/digest.
-2. Compile a bounded structured DAG (up to 32 nodes; all reachable, no cycles; each referenced predecessor dominates its consumer).
+2. Compile a bounded structured DAG in Workflow.Planning. All nodes are reachable, and every referenced predecessor dominates its consumer. The authoring feature resolves and authorizes the dependencies before passing the resulting plan to publication in the same transaction.
 3. Validate input/output schema compatibility, node shapes, switch labels and static maximum agent calls (0–8; count all agent nodes conservatively). Max workflow cost is bounded by the definition and each admitted budget.
 4. Persist versions and plan in a single transaction. Same logical name/version with different content fails; publish a new version instead.
 5. Admit the run with exact deployment, digest, input and budget. Outbox starts the generic Temporal workflow after commit.
@@ -722,7 +729,7 @@ See definitions/workflows/refund-dynamic.yaml and refund-dynamic-v2.yaml. A sepa
 | entrypoint | node ID |
 | inputSchema | bounded closed JSON object schema encoded as string |
 | maxModelCalls / maxCostUsd | static cap and admitted run-budget ceiling |
-| nodes[].id / type | stable step ID; activity, agent, tool, switch, end, parallel, join, map, approval |
+| nodes[].id / type | Stable step ID and node type. Types are `task`, `agent`, `switch`, `end`, `parallel`, `join`, `map`, and `approval`. |
 | uses | exact registered capability name@version for executable nodes |
 | inputFrom | input or earlier dominating executable node ID (whole artifact) |
 | next | target for executable nodes |
@@ -738,7 +745,7 @@ A deployment pins the entire plan, its capability digests and shared model/polic
 
 Runtime and publisher use the same trusted library; PostgreSQL immutable triggers and RLS supplement the scoped adapter. Do not give tenant users publisher/admin credentials or arbitrary SQL access. Workflow history contains references/metadata, not raw artifact contents.
 
-Tool nodes with a non-read-only capability require mutationApproval referencing the exact direct approval gate and identical inputFrom. See §7.
+`type: task` nodes that invoke a mutation require `mutationApproval` referencing the exact direct approval gate and identical `inputFrom`. See §7.
 
 #### Advanced agent nodes
 
@@ -750,15 +757,25 @@ validates the graph lineage. See §7 for the MAF profile.
 
 ### Structured dynamic orchestration
 
-Only generic DynamicWorkflow executes plans. Existing dag-v1/dag-v2 plan encoding retains null-omission for unchanged definitions. New mutationApproval is omitted when null. Temporal workflow type/queue identifiers are unchanged from 1.9; no pre-compatible history replay.
+The compiler and runtime use `dag-v5` for all workflows.
+`DynamicWorkflow` runs as `wionagent.dynamic-workflow.v4` with the shared
+queue and task credential contract. [Database rollout](../deploy/postgres/README.md)
 
-Parallel group: 2–8 independent executable members, same pinned fork input, direct exclusive join. No nested groups. Durable fork receipts activate group; all members drain before join, with unknown outcomes prioritized. A mutation requires an exclusive approved edge and thus is not a parallel member.
+Each flat parallel group has 2–8 independent executable members, a common
+pinned input, and a direct exclusive join. The admission or cursor transition
+records `dag-v5` activation. The run steps endpoint projects that activation
+with attempt zero. Temporal waits for all scheduled branches, then the join checks their
+receipts and prioritizes outcomes requiring reconciliation. A mutation
+requires an exclusive approved edge.
 
 Join/map: output object schema plus explicit target/source/field mapping; required field/type/enum validation and dominance. Validated scoped encrypted artifact is written atomically before cursor transition.
 
 Approval: approve/reject + timeout; DB gate deadline 2–86400 seconds; native deterministic timer + durable Signal/Update wakes, then authoritative DB resolution. See durable dispatch below. Exact approved edge/input can enable one declared mutation; no generalized permission to run commands or write tools.
 
-Use definitions/workflows/refund-parallel-approval.yaml and order-approval-mutation.yaml; SDK supports Parallel, Join, Map, Approval and MutationTool. No untrusted code, arbitrary graph loops or dynamic assembly loading.
+The SDK supports `Parallel`, `Join`, `Map` and `Approval`. Pass the
+`approval` argument on `Task` to bind a mutation to its gate.
+[Parallel approval](../definitions/workflows/refund-parallel-approval.yaml) ·
+[Approval-gated mutation](../definitions/workflows/order-approval-mutation.yaml)
 
 ### Business SDK
 
@@ -766,21 +783,21 @@ The SDK is a developer-facing authoring + typed business handler package, **not*
 
 - Implement IBusinessModule.ConfigureDefinitions to register workflow and capability descriptors. Use WorkflowBuilder for fluent declarations.
 - Implement IBusinessActivity<TInput,TOutput> for trusted read-only C# business handlers. Register via module.ConfigureServices using AddBusinessActivity with exact handler key.
-- Register the same module at the privileged definition-publisher composition root and Activity.Worker composition root. Deploy worker code before publishing a workflow referencing its handler.
+- Register the same module at the privileged definition-publisher composition root and Task Worker composition root. Deploy worker code before publishing a workflow referencing its handler.
 - For an agent, publish an immutable descriptor (instruction, input and output schema); the generic Agent.Worker executes MAF through the metered GatewayChatClient. Agent code need not create a bespoke Temporal worker.
-- Register trusted tool descriptor and keyed implementation. For a mutation use ReadOnly=false and MutationTool with exact approved gate; see §7.
+- Register trusted tool descriptor and keyed implementation. For a mutation set `ReadOnly=false` and pass the exact approval gate to `Task`. See §7.
 - Publish SDK or YAML; both go through the same compiler. SDK definitions are build-time code, not downloaded/untrusted plugins. Handler deployment/version compatibility remains a release responsibility; changing behavior requires a new handler/capability version.
 
-ControlPlane.Api exposes the code-registered catalog, persistent drafts, immutable publication and deployment management. It must not become a runtime data source for mutable definitions.
+ControlPlane.Host exposes the code-registered catalog, persistent drafts, immutable publication and deployment management. It must not become a runtime data source for mutable definitions.
 
 See §3 for exact commands and the DSL above.
 
 #### Example: declare a workflow using the SDK
 
 ```csharp
-definitions.Add(new WorkflowBuilder("refund-dynamic", 1, OrderInput, "lookup")
+definitions.Add(new WorkflowBuilder("refund-dynamic", 3, OrderInput, "lookup")
     .Budget(1, 1m)
-    .Activity("lookup", Lookup.Reference, "input", "advice")
+    .Task("lookup", Lookup.Reference, "input", "advice")
     .Agent("advice", Advisor.Reference, "lookup", "route")
     .Switch("route", "advice", "decision", "review",
         new() { Value = "eligible", Target = "eligible" },
@@ -790,8 +807,6 @@ definitions.Add(new WorkflowBuilder("refund-dynamic", 1, OrderInput, "lookup")
     .End("review", "advice", "requires-review")
     .Build());
 ```
-
-The SDK supports Parallel, Join, Map, Approval and MutationTool methods; see definitions/workflows/refund-parallel-approval.yaml and structured orchestration above for semantics.
 
 This is the actual declaration in the sample module; the matching YAML publishes identical plan bytes. Lookup and Advisor are declared capability descriptors; a class implementing the read-only order lookup is registered separately. The SDK deliberately does not grant handlers direct access to IModelGateway or raw artifact SQL.
 
@@ -803,11 +818,19 @@ See §7 and the order-agent-*.yaml examples for the supported profile.
 
 #### Independent scaling
 
-Workflow.Worker polls Temporal workflow and control activities only. Agent, Tool and Activity workers remain separate pools. DurableDispatch.Worker is a BackgroundService, not a Temporal poller. It consumes PostgreSQL outbox start/cancel/approval messages and reconciles terminal projections via Temporal Describe. It receives WION_DISPATCH_TOKEN, independently provisioned and authorized; the workflow credential cannot claim dispatch work.
+Execution.Task.Worker polls workflow/control and task execution on separate
+Temporal queues using the task credential. Execution.Agent.Worker polls the
+agent queue using the agent credential. DurableDispatch.Worker consumes
+PostgreSQL outbox start, cancel and approval messages and reconciles terminal
+projections via Temporal Describe. It runs as a separate BackgroundService
+with the independently provisioned `WION_DISPATCH_TOKEN`.
 
 Outbox claims use scoped SKIP LOCKED and short fenced leases. Sequence number is allocated while holding the run lock; start precedes notifications and cancel. Only the exact lease may acknowledge or retry; expired leases may be claimed by a replica. Workflow IDs and admission memo verify duplicate start. Cancel targets the mapped engine run. Projection claims also use SKIP LOCKED and a bounded separate fenced lease, so replicas do not concurrently Describe the same row within the lease. Failed projection lease is reclaimable after expiry. No SQL transaction is open while awaiting Temporal RPC.
 
-Scale these pools independently: agent/tool by queue latency and provider quotas, workflow by workflow task execution/schedule latency, dispatcher by pending outbox age and projection lag. More replicas still share DB and Temporal capacity. A worker crash does not imply a new workflow; lease, retries and durable state handle recovery. No claim of tested production throughput.
+Scale Agent Worker using queue latency and provider quotas, Task Worker using
+workflow and task queue latency, and the dispatcher using outbox age and
+projection lag. Replicas share database and Temporal capacity. Durable
+history, leases and retries govern recovery after a worker crash.
 
 #### Approval lifecycle
 
@@ -904,7 +927,7 @@ from task/evidence data. Authorization is a DB-bound policy, not a prompt heuris
 The pinned profile permits exactly one of two trusted read-only lookup connectors (HTTP or MCP).
 Compiler checks the tool descriptor, schema compatibility, dependency pin and two-slot budget.
 Model slot 0 may return only {"tool":"lookup_order"}; native Microsoft.Extensions.AI AIFunction
-invokes the same external IToolInvoker used by workflow tool nodes. It is called explicitly inside
+invokes the same external IToolInvoker used by tool-backed task nodes. It is called explicitly inside
 native chat middleware, not FunctionInvokingChatClient or vendor-native tool_calls. No tool args
 from model, arbitrary calls, parallel function requests or mutation route registration in Agent.Worker.
 The DB independently checks intent receipt before tool claim, confirmed tool receipt before slot 1,
@@ -923,12 +946,29 @@ https://learn.microsoft.com/dotnet/api/microsoft.extensions.ai.aifunction.invoke
 
 #### Registration and execution
 
-The declarative workflow references a capability name@version. The trusted business module registers capability descriptors with input/output schemas, immutable handler key, and ReadOnly flag. The compiler pins them into the published plan. Tool.Worker composition root registers keyed IToolInvoker implementations; the current closed catalog is orders.lookup-tool.v1 (local), orders.http-lookup.v1, orders.mcp-lookup.v1 and orders.record-review.v1 (mutation). UI/authoring API cannot supply an arbitrary tool descriptor, endpoint, method, header or MCP name. A new connector requires trusted registration and a worker release followed by publication.
+The declarative workflow references a capability by name and version. The
+trusted business module registers capability descriptors with input/output
+schemas, an immutable handler key, and a read-only flag. The compiler pins
+those descriptors into the published plan. Worker composition roots register
+keyed adapters behind `IToolInvoker`. The fixed connectors are
+`orders.http-lookup.v1`, `orders.mcp-lookup.v1`, and the approval-gated
+`orders.record-review.v1`. The local refund demo uses the custom read-only
+`orders.lookup@1` task. Authoring accepts approved typed bindings and
+published connection references.
 
 Runtime.Infrastructure service layout:
 - Tools/Policy: exact approved gate/input verification under run lock.
 - Tools/Persistence: scoped send claim, receipt confirmation, operator projection.
-- Tools/Connectors: origin configuration, bounded HTTP transport, MCP protocol, IToolInvoker.
+- Tools: shared IToolInvoker, trusted route preparation and bounded HTTP/MCP transport.
+
+Task activities pass their verified input and immutable task pin to the shared
+`IToolInvoker`. Agent functions use the same gateway with their pinned read-only
+function and metered intent. The gateway derives the action key from the scoped
+invocation and prepares each HTTP or MCP route once per attempt. Before egress it
+checks the live lease, grant and applicable credential revision. Token
+acquisition and connector requests each have their own authorization check.
+Claim and confirmation independently verify the exact prepared artifact
+reference against the running step.
 
 The input is an immutable scoped artifact. Each claim is matched to current fenced activity, active run, exact manifest digest, cursor, capability version, prepared input and fixed handler key. On mutation, require all the following:
 1. Compiler: tool descriptor ReadOnly=false, direct exclusive APPROVE edge from the named approval node, same input source, reject and timeout cannot reach mutation. Other edges cannot target it; no parallel mutation group.
@@ -1034,7 +1074,7 @@ O = /v1/organizations/{org}
 | GET | P/finops/runs/{run}/ledger | read |
 
 All workflow/agent authoring, draft, catalog, deployment, run, approval,
-reconciliation and conversation endpoints retain their suffix under P.
+reconciliation and conversation endpoints are scoped under P.
 Status and creation URLs are scoped. Swagger is authoritative for request DTOs.
 Membership revocation is checked per request, and admin writes lock the
 organization row and recheck actor under lock. No implication that an already
@@ -1072,7 +1112,7 @@ All business endpoints require scoped bearer identity. Swagger UI (/swagger/inde
 | GET /v1/organizations/{org}/projects/{project}/deployments/{id}/knowledge | read | Exact knowledge ACL metadata |
 | POST /v1/organizations/{org}/projects/{project}/deployments/{id}/knowledge/{document}/revoke | publisher | Revoke exact knowledge version on deployment |
 | POST /v1/organizations/{org}/projects/{project}/runs | operator | 202 durable admission + status URL |
-| GET /v1/organizations/{org}/projects/{project}/runs[?offset&limit] | read | Bounded run projection |
+| GET /v1/organizations/{org}/projects/{project}/runs[?status&deploymentId&offset&limit] | read | Bounded run projection with optional exact status and deployment filters applied before pagination |
 | GET /v1/organizations/{org}/projects/{project}/runs/{id} | read | Run snapshot, spend/holds, revision |
 | GET /v1/organizations/{org}/projects/{project}/runs/{id}/output | operator | Exact accepted artifact only; unavailable on rejected/in-flight runs |
 | GET /v1/organizations/{org}/projects/{project}/runs/{id}/steps | read | Step receipts |
@@ -1101,7 +1141,7 @@ DraftWrite: {id,expectedRevision,definition}; workflow uses AuthoringRequest, ag
 
 HTTP 201 created, 200 query/validate/publish, 202 admitted, 204 command committed. 400 invalid transport JSON; 401 missing/invalid identity; 403 unauthorized/inactive project or policy; 404 absent scoped resource; 409 conflict/stale revision/invalid runtime state; 422 validation; 503 dependency unavailable. ProblemDetails uses stable code/title, not raw provider or database detail. Transport binding errors may return standard status/problem details. Never interpret a 202/204 as completion of an external effect.
 
-The direct publication endpoint supports compatibility/demo; a real UI should use draft and explicit revision. Publication audit and DB writes atomic. Retry of published draft revision returns the same deployment; direct republish returns same ID and logs another publication event. New definition content needs new business version. No mutable definitions in Temporal history.
+Direct publication accepts declarative bundles from integrations and examples. The Console publishes explicit draft revisions. Publication writes and audit commit atomically. Retrying a published draft revision returns the same deployment. Direct republish returns the same ID and records another publication event. New definition content needs a new business version. Temporal history uses immutable definitions.
 
 ## 10. PostgreSQL deployment and upgrade
 
@@ -1109,7 +1149,7 @@ The direct publication endpoint supports compatibility/demo; a real UI should us
 
 Use the [platform database runbook](../deploy/postgres/README.md) for a fresh
 install, compatibility checks and explicit adoption of a known legacy store.
-Compose runs the deployment-only migrator before bootstrap. The shared
+Compose runs the migrator before the platform provisioning job. The shared
 PostgreSQL model owns relational mappings and uses the original scoped SQL
 for transaction-sensitive execution and governance. The platform migration
 history stays separate from Identity.
@@ -1130,7 +1170,8 @@ defines the current adoption gate.
 |---|---|
 | WionAgent.Workflow.UnitTests | No infrastructure: compiler invariants, deterministic pin/serialization, schema/graph/approval rules, agent profile, guardrail and context wire validation, YAML rejection |
 | WionAgent.Runtime.UnitTests | Pure runtime policy, crypto, price cards, capacity gates and telemetry |
-| WionAgent.Execution.E2E.Tests | Actual Temporal server, PostgreSQL transactions/RLS, five real .NET worker processes, local HTTP/MCP connector, mock provider and real Control Plane HTTP process |
+| WionAgent.Execution.IntegrationTests | Outbox, PostgreSQL, Temporal, four worker processes, synthetic HTTP/MCP and a mock model |
+| WionAgent.Execution.E2E.Tests | Control Plane HTTP with real workers and durable projections |
 
 Within tests, organize by behavior (Compiler, Serialization, Scenarios), not by source class. Keep DTO construction in Fixtures; database, process lifecycle, polling and tenant setup in Infrastructure. Each test gets a fresh run ID; worker-disruptive tests share a nonparallel xUnit collection. Each fixture uses a newly provisioned tenant. Always bound observation waits. Every critical test asserts durable database outcomes, not only the Temporal close status.
 
@@ -1143,7 +1184,7 @@ Within tests, organize by behavior (Compiler, Serialization, Scenarios), not by 
 | ApprovalGraphTests, YamlTests | Invalid decision routes/deadlines, strict deserialization and deterministic definition format |
 | DynamicWorkflowTests | Both sequential branches, pinned tool+agent, valid concurrent join and output projection, invalid input never schedules |
 | IdempotencyTests | Eight concurrent duplicate admissions, conflicting input/budget/deployment, stable republish and immutable version |
-| WorkerRecoveryTests | Actual process kill after committed claim (single and parallel), workflow worker offline during admission/cancel and during approval |
+| WorkerRecoveryTests | Actual process kill after committed claim (single and parallel), Task Worker offline during admission/cancel and during approval |
 | BudgetAndFaultTests | Insufficient and competing budget reservations, unknown provider outcome, schema-invalid output, all siblings journaled |
 | ApprovalTests | Approve/reject, repeated command, competing decisions, timeout and late rejection, cancellation |
 | ConnectorTests | HTTP/MCP actual transport, exact approval, default deny, duplicate decision, unknown receipt, cancellation and worker kill/recovery, operator attestation without retry |
@@ -1162,21 +1203,16 @@ Within tests, organize by behavior (Compiler, Serialization, Scenarios), not by 
 ```bash
 dotnet restore WionAgent.sln --locked-mode
 dotnet build WionAgent.sln --no-restore
-dotnet test tests/WionAgent.Workflow.UnitTests --no-build --no-restore
-dotnet test tests/WionAgent.Runtime.UnitTests --no-build --no-restore
-# Starts isolated PG and Temporal using compose.test.yaml (not the demo):
+dotnet test src/Workflow/tests/WionAgent.Workflow.UnitTests --no-build --no-restore
+bash src/ExecutionPlane/tests/run.sh
+bash src/Persistence/tests/run.sh
 bash tests/run-e2e.sh
-# Rerun against an initialized isolated test DB:
-WION_TEST_INITIALIZE=false bash tests/run-e2e.sh --filter FullyQualifiedName~WorkerRecoveryTests
-# Destroy ONLY this disposable E2E environment and its anonymous volumes:
-docker compose -f compose.test.yaml down -v
+bash src/ExecutionPlane/tests/run.sh --filter FullyQualifiedName~WorkerRecoveryTests
 ```
 
-The E2E runner provisions local roles and invokes the same migrator as
-deployment. Set `WION_TEST_INITIALIZE=false` to verify the managed history
-without applying migrations. Manual infrastructure requires the isolated
-database and Temporal settings documented in [tests/README.md](../tests/README.md).
-E2E requires `WION_TEST_E2E=true`.
+The integration runners create disposable stacks, invoke the deployment migration
+job and clean up their own volumes. Manual test runs use the isolated database
+and Temporal settings in [tests/README.md](../tests/README.md).
 
 HTTP-only smoke in tests/smoke exercises the running demo Compose API. Worker-disruptive tests are xUnit real process tests.
 
@@ -1195,8 +1231,8 @@ HTTP-only smoke in tests/smoke exercises the running demo Compose API. Worker-di
 | ScopedPersistenceTests | Scope reset on a size-one pool and EF participating in the same raw SQL transaction |
 
 ```bash
-bash tests/run-e2e.sh --filter FullyQualifiedName~Scenarios.Governance
-bash tests/run-e2e.sh --filter FullyQualifiedName~PlatformMigrationTests
+bash tests/run-cross-plane-regressions.sh --filter FullyQualifiedName~Scenarios.Governance
+bash src/Persistence/tests/run.sh --filter FullyQualifiedName~PlatformMigrationTests
 ```
 
 The active migration and deployment evidence is in
@@ -1207,9 +1243,9 @@ Historical v2.0 results remain in [validation-v2.0](validation-v2.0/README.md).
 ## 12. Operations and production readiness
 
 Version 2.0 retains the 1.9 production candidate safeguards; it is not a certified managed platform.
-Local Compose uses one disposable PostgreSQL service with separate platform,
-Temporal persistence and visibility databases. Identity uses its own PostgreSQL
-service. Production deployments use managed credentials, private routing,
+Local Compose uses one disposable PostgreSQL service with separate databases
+for the platform, Temporal persistence, Temporal visibility and Identity.
+Production deployments use managed credentials, private routing,
 HTTPS ingress and a provisioned Temporal cluster or Temporal Cloud. Validate
 disaster recovery and load before traffic.
 
@@ -1218,7 +1254,7 @@ disaster recovery and load before traffic.
 - Set WION_PRODUCTION=true on API and all five worker hosts. It enforces shared
   mode, non-demo pool token, no host owner credentials, no local HTTP connector
   bypass/shared OpenAI fallback, PostgreSQL SslMode=VerifyFull and Temporal TLS
-  for workers. API requires WION_AUTH_MODE=oidc, no legacy routes.
+  for workers. The Control Plane host requires WION_AUTH_MODE=oidc.
   Supply WION_CONNECTION and WION_CONTROL_CONNECTION (only API) with independent
   non-owner roles/passwords, verified CA/host. Release process alone holds
   migration owner DSN. Ensure the DB roles have NOBYPASSRLS and no DDL privileges.
@@ -1253,7 +1289,7 @@ values into source, examples, Swagger scripts or diagnostics.
 | WION_CONTROL_CONNECTION | API | wion_control publisher/administrative connection |
 | WION_ARTIFACT_KEY_BASE64 / WION_ARTIFACT_KEY_ID | execution hosts, API, bootstrap | 32-byte AES-GCM artifact key and key ID |
 | WION_CREDENTIAL_KEY_BASE64 / WION_CREDENTIAL_KEY_ID | API and Agent.Worker | separate 32-byte provider credential vault key; required for project secret writes/use |
-| WION_AGENT_TOKEN, WION_TOOL_TOKEN, WION_ACTIVITY_TOKEN, WION_WORKFLOW_TOKEN, WION_DISPATCH_TOKEN | corresponding worker + bootstrap | exact pool credential; bootstrap initializes templates |
+| WION_AGENT_TOKEN, WION_TASK_TOKEN, WION_DISPATCH_TOKEN | corresponding worker and bootstrap | exact pool credential and bootstrap template |
 | WION_OPERATOR_TOKEN | API + bootstrap | trusted scoped run/operator credential |
 | WION_BOOTSTRAP_LOCAL_MEMBERS / WION_BOOTSTRAP_ADMIN_SUBJECT | bootstrap | local demo seeding or verified first admin subject |
 | WION_ORG_ID / WION_PROJECT_ID | bootstrap / dedicated test mode | seed or explicitly dedicated scope; not shared fleet tenancy selector |
@@ -1261,7 +1297,6 @@ values into source, examples, Swagger scripts or diagnostics.
 | WION_AUTH_MODE | API | local demo or oidc; production requires oidc |
 | WION_OIDC_AUTHORITY / WION_OIDC_AUDIENCE / WION_PLATFORM_ADMIN_SUBJECTS | API | verified HTTPS issuer, audience, semicolon-delimited platform admin subjects |
 | WION_API_*_TOKEN | API (local only) | synthetic role-specific bearer credentials |
-| WION_LEGACY_PROJECT_ROUTES | API | test-only unscoped routes; false in production |
 | WION_SWAGGER_ENABLED / WION_METRICS_ENABLED | API | controlled access to OpenAPI and process metrics |
 | TEMPORAL_ADDRESS / TEMPORAL_NAMESPACE | worker hosts | server endpoint + namespace |
 | TEMPORAL_TLS / TEMPORAL_ROOT_CA_FILE / TEMPORAL_API_KEY or TEMPORAL_CLIENT_CERT_FILE + TEMPORAL_CLIENT_KEY_FILE | worker hosts | approved TLS/auth configuration |
@@ -1270,8 +1305,8 @@ values into source, examples, Swagger scripts or diagnostics.
 | WION_MODEL_HOST_CONCURRENCY / WION_MODEL_PROJECT_CONCURRENCY | Agent.Worker | process-local model admission limits, default 4 / host limit |
 | WION_ENABLE_OPENAI | Agent.Worker | explicit actual-provider adapter opt-in (default off for local Compose) |
 | WION_CREDENTIAL_KEY_BASE64 / WION_CREDENTIAL_KEY_ID | API and workers | org/provider and project/MCP bound vault (v2.1) |
-| WION_CONNECTOR_BASE_URL / WION_CONNECTOR_TOKEN | Agent.Worker, Tool.Worker | trusted registered connector routing/credential, not workflow-controlled |
-| WION_ENABLE_MUTATIONS | Tool.Worker | infrastructure write-tool opt-in; project policy + approval also required |
+| WION_CONNECTOR_BASE_URL / WION_CONNECTOR_TOKEN | Execution.Agent.Worker, Execution.Task.Worker | trusted registered connector routing and credential |
+| WION_ENABLE_MUTATIONS | Execution.Task.Worker | infrastructure write-tool opt-in with required project policy and approval |
 | WION_ALLOW_LOCAL_HTTP / WION_MOCK_FAULT | local demo/tests only | loopback HTTP and deterministic injected provider failures |
 | WION_PRODUCTION | API + workers | enable existing production guard; set true on approved actual infrastructure |
 
@@ -1281,10 +1316,13 @@ deployment-specific environment configuration. No hidden live model discovery.
 
 ### Fleet topology and scaling
 
-One API; separate Deployment for each of workflow, activity, agent, tool,
-durable dispatch. Replica workers in a pool/shard poll the same queues.
-Each host uses one runtime Npgsql pool and one Temporal client, with bounded
-per-project pollers. A global DB topology stores count 1–16 per pool; each
+Deploy Task Worker, Agent Worker and Durable Dispatch separately. Replica
+workers in a pool and shard poll the same queues. Each host uses one runtime
+Npgsql pool and one Temporal client, with bounded per-project pollers in the
+execution hosts. Task Worker uses independent slot budgets for workflow tasks,
+control activities and task activities. See the
+[staged worker rollout](V2.3.md#task-worker-rollout-and-rollback).
+A global DB topology stores count 1–16 per pool; each
 project hashes to stable shard (md5 of scoped UUIDs, first byte mod count;
 not a security hash). Discovery validates exact template token, topology,
 index and assigned grants. Each shard supports at most 64 project assignments;
@@ -1332,8 +1370,7 @@ dead worker's model call was unbilled.
 
 ### Observability
 
-API /healthz liveness; /readyz checks both scoped DB connection/schema grants
-with bounded timeout. API readiness deliberately does not require Temporal
+API /healthz reports liveness. /readyz checks both scoped database connections and schema grants with a bounded timeout. The combined development stack also checks the configured OIDC issuer and signing keys through its discovery backchannel. API readiness deliberately does not require Temporal
 availability: durable outbox can accept work during short Temporal outage.
 Monitor backlog and disable admissions if operational SLO exceeded.
 

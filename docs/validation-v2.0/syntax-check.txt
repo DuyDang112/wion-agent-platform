@@ -1,6 +1,0 @@
-Changed C# whitespace verification: passed (dotnet format whitespace in folder mode, verify-no-changes exit 0).
-All relative Markdown links resolve.
-Python example syntax passed.
-Compose/deployment/definition YAML parsed.
-13 manual chapters; balanced fences; 6 architecture/flow/ER diagrams.
-Shell syntax passed.

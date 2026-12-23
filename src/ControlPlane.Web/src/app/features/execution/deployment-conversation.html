@@ -1,0 +1,53 @@
+<section class="panel feature-card" aria-label="Conversation consent">
+  <h2>Conversation consent</h2>
+  <form class="field-actions" (submit)="$event.preventDefault(); refresh()">
+    <label>Conversation ID
+      <input [value]="idText()" [readOnly]="busy()" autocomplete="off" spellcheck="false"
+        (input)="updateId($any($event.target).value)">
+    </label>
+    <button type="submit" class="button" [disabled]="!validId() || busy()">Check conversation</button>
+    @if (enabled()) {
+      <button type="button" class="button" [disabled]="busy()" (click)="generateId()">Generate conversation ID</button>
+    }
+  </form>
+  @let result = state();
+  @if (enabled() && result?.status !== 'ready') {
+    <div class="actions">
+      <label class="consent-attestation">
+        <input type="checkbox" [checked]="attested()" [disabled]="busy()"
+          (change)="attested.set($any($event.target).checked)">
+        I attest that the person consents to recall of their latest accepted output in this deployment.
+      </label>
+      <button type="button" class="button primary" [disabled]="!validId() || !attested() || busy()"
+        (click)="open()">Open conversation</button>
+    </div>
+  }
+  @if (error()) { <p role="alert" class="notice danger">{{ error() }}</p> }
+  @if (result) {
+    @switch (result.status) {
+      @case ('loading') { <wa-status-panel loadingLabel="Checking conversation consent…" /> }
+      @case ('error') { <wa-status-panel [reason]="result.reason" (retry)="refresh()" /> }
+      @case ('ready') {
+        <dl class="key-values">
+          <div><dt>Consent status</dt><dd aria-live="polite">{{ consentState() }}</dd></div>
+          <div><dt>Deployment ID</dt><dd class="mono">{{ result.value.deploymentId }}</dd></div>
+          <div><dt>Expires</dt><dd>{{ result.value.expiresAt | date:'medium':'UTC' }} UTC</dd></div>
+          <div><dt>Revision</dt><dd>{{ result.value.revision }}</dd></div>
+        </dl>
+        @if (result.value.deploymentId === deploymentId() && result.value.consent) {
+          @if (confirmRevoke()) {
+            <div class="confirm-box">
+              <p>Revoke consent for this conversation? Future runs will be unable to recall it.</p>
+              <div class="actions">
+                <button type="button" class="button primary" (click)="revoke()">Confirm consent revoke</button>
+                <button type="button" class="button" (click)="confirmRevoke.set(false)">Keep consent</button>
+              </div>
+            </div>
+          } @else {
+            <button type="button" class="button" (click)="confirmRevoke.set(true)">Revoke consent</button>
+          }
+        }
+      }
+    }
+  }
+</section>

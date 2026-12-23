@@ -1,0 +1,28 @@
+<form class="confirm-box" [attr.aria-label]="item().kind === 'models' ? 'Model settlement' : 'Tool attestation'"
+  (submit)="submit($event)">
+  @if (item(); as target) {
+    @if (target.kind === 'models') {
+      <h3>Settle measured model usage</h3>
+      <p>Call <span class="mono">{{ target.callId }}</span></p>
+      <label>Input tokens <input name="inputTokens" inputmode="numeric" pattern="[0-9]{1,19}" maxlength="19" required></label>
+      <label>Output tokens <input name="outputTokens" inputmode="numeric" pattern="[0-9]{1,19}" maxlength="19" required></label>
+      <label>Cached input tokens <input name="cachedTokens" inputmode="numeric" pattern="[0-9]{1,19}" maxlength="19" required></label>
+    } @else {
+      <h3>Attest tool outcome</h3>
+      <p>Step <span class="mono">{{ target.nodeId }}</span> · {{ target.handler }}</p>
+      <label>Outcome
+        <select name="outcome" required>
+          <option value="">Choose the verified outcome</option>
+          <option value="confirmed_effect">Confirmed effect</option>
+          <option value="no_effect">No effect</option>
+        </select>
+      </label>
+    }
+  }
+  <label>Evidence ID <input name="evidenceId" maxlength="160" autocomplete="off" required></label>
+  @if (error()) { <p class="notice danger" role="alert">{{ error() }}</p> }
+  <div class="actions">
+    <button class="button primary" type="submit">{{ item().kind === 'models' ? 'Settle usage' : 'Record attestation' }}</button>
+    <button class="button" type="button" (click)="dismiss.emit()">Cancel</button>
+  </div>
+</form>

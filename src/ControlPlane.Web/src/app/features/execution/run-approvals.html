@@ -1,0 +1,53 @@
+<section class="panel feature-card receipt-section" aria-labelledby="run-approvals">
+  <h2 id="run-approvals">Approvals</h2>
+  @let result = state();
+  @switch (result.status) {
+    @case ('loading') { <p role="status">Loading approvals…</p> }
+    @case ('error') { <wa-status-panel [reason]="result.reason" (retry)="refresh()" /> }
+    @case ('ready') {
+      @if (!result.value.length) { <p>No approval gates for this run yet.</p> }
+      @else {
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Approval gates table">
+          <table>
+            <thead><tr>
+              <th scope="col">Gate</th><th scope="col">Deadline (UTC)</th><th scope="col">State</th>
+              <th scope="col">Decision</th>@if (project().access.operate) { <th scope="col">Actions</th> }
+            </tr></thead>
+            <tbody>
+              @for (gate of result.value; track gate.nodeId) {
+                <tr>
+                  <th scope="row" class="mono">{{ gate.nodeId }}</th>
+                  <td><time [attr.datetime]="gate.deadline">{{ gate.deadline | date:'medium':'UTC' }}</time></td>
+                  <td><span class="tag">{{ gate.state }}</span></td>
+                  <td>{{ gate.decision ?? '—' }}</td>
+                  @if (project().access.operate) {
+                    <td>
+                      @if (gate.state === 'pending') {
+                        <div class="actions">
+                          @if (pending(); as intent) {
+                            @if (intent.nodeId === gate.nodeId && retryable() && !busy()) {
+                              <button class="button" type="button" (click)="retryDecision()">
+                                {{ intent.request.decision === 'approve' ? 'Retry approval' : 'Retry rejection' }}
+                              </button>
+                            }
+                          } @else {
+                            <button class="button primary" type="button" (click)="decide(gate.nodeId, 'approve')">Approve</button>
+                            <button class="button" type="button" (click)="decide(gate.nodeId, 'reject')">Reject</button>
+                          }
+                        </div>
+                      }
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  }
+  @if (project().access.operate) {
+    @if (busy()) { <p role="status">Submitting decision…</p> }
+    @if (error()) { <p class="notice danger" role="alert">{{ error() }}</p> }
+  }
+</section>

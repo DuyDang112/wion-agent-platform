@@ -3,5 +3,6 @@
   <ItemGroup>
 <ProjectReference Include="../Application/WionAgent.BuildingBlocks.Application.csproj" />
 <FrameworkReference Include="Microsoft.AspNetCore.App" />
+<PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
   </ItemGroup>
 </Project>

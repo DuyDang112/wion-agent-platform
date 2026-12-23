@@ -1,5 +1,11 @@
 # Runtime.Infrastructure
 
-Scoped PostgreSQL persistence, authorization, encrypted artifacts, publication, FinOps, dynamic receipts, outbox/projection and HTTP/MCP connectors. Composition via AddPostgreSqlExecutionStore, trusted tool route registration in Tool.Worker.
+Scoped PostgreSQL persistence, authorization, encrypted artifacts, publication,
+FinOps, receipts, outbox delivery and projection, and HTTP/MCP connectors. Workers
+compose these services through `AddPostgreSqlExecutionStore` and
+`AddRegisteredConnectors`.
 
-Agents/ owns knowledge ACL, immutable run context, consent-scoped conversation snapshots/CAS and receipt verification. Tools/Persistence owns external send permits and operator-attested reconciliation.
+`Execution/Agents` owns knowledge ACL, scoped conversation snapshots and CAS,
+and receipt verification. `Execution` also implements Core's scoped preparation
+and completion boundaries. `ToolCalls` owns tool send permits, connector
+authorization, and operator-attested reconciliation.

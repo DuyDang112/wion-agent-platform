@@ -1,0 +1,84 @@
+@let result = state();
+@if (workspace(); as scope) {
+  <a class="back-link" [routerLink]="scope.link"><wa-icon name="arrowLeft" [size]="16" /> {{ scope.name }}</a>
+  <header class="page-hero">
+    <div><h1>{{ scope.kind }} members</h1><p>{{ scope.name }}</p></div>
+    <span class="hero-icon"><wa-icon name="shield" [size]="38" /></span>
+  </header>
+
+  @if (!scope.admin) {
+    <wa-status-panel reason="denied" (retry)="retry()" />
+  } @else {
+    @if (notice()) { <p class="notice success" role="status">{{ notice() }}</p> }
+    @if (error()) { <p class="notice danger" role="alert">{{ error() }}</p> }
+    @if (edit(); as editing) {
+      <form class="panel feature-card" [attr.aria-label]="editing.action === 'remove' ? 'Remove membership' : 'Assign membership'"
+        (submit)="$event.preventDefault(); save()">
+        @if (editing.action === 'remove') {
+          <h2>Remove membership</h2>
+          <p>Remove the direct membership for <strong class="resource-id">{{ editing.subject }}</strong>?</p>
+        } @else {
+          <h2>{{ editing.subject ? 'Change role' : 'Assign membership' }}</h2>
+          <fieldset [disabled]="busy()">
+            <label>Subject
+              <input #subjectInput required maxlength="256" [readonly]="!!editing.subject" [value]="subject()"
+                (input)="subject.set(subjectInput.value)" />
+            </label>
+            <label><span id="membership-role-label">Role</span>
+              <select #roleInput aria-labelledby="membership-role-label" required (change)="changeRole(roleInput.value)">
+                <option value="" disabled [selected]="role() === ''">Select a role</option>
+                @for (option of scope.roles; track option) {
+                  <option [value]="option" [selected]="option === role()">{{ option }}</option>
+                }
+              </select>
+            </label>
+          </fieldset>
+        }
+        <div class="actions">
+          <button class="button primary" type="submit" [disabled]="busy()">
+            {{ editing.action === 'remove' ? 'Confirm removal' : 'Save membership' }}
+          </button>
+          <button class="button subtle" type="button" [disabled]="busy()" (click)="close()">Cancel</button>
+        </div>
+      </form>
+    }
+    @switch (result.status) {
+      @case ('loading') { <wa-status-panel loadingLabel="Loading members…" /> }
+      @case ('error') { <wa-status-panel [reason]="result.reason" (retry)="retry()" /> }
+      @case ('ready') {
+        @if (!edit()) {
+          <div class="actions membership-actions">
+            <button class="button primary" type="button" (click)="open('set')">Assign membership</button>
+          </div>
+        }
+        <section class="panel" aria-label="Memberships">
+          @if (result.value.length === 0) {
+            <div class="directory-empty"><p>No memberships on this page.</p></div>
+          } @else {
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Members table">
+              <table>
+                <thead><tr><th scope="col">Subject</th><th scope="col">Role</th><th scope="col">Actions</th></tr></thead>
+                <tbody>
+                  @for (member of result.value.slice(0, pageSize); track member.subject) {
+                    <tr>
+                      <th scope="row" class="mono resource-id">{{ member.subject }}</th>
+                      <td>{{ member.role }}</td>
+                      <td><div class="actions">
+                        <button class="button" type="button" [disabled]="!!edit()" (click)="open('set', member)">Change role</button>
+                        <button class="button subtle" type="button" [disabled]="!!edit()" (click)="open('remove', member)">Remove</button>
+                      </div></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+          @if (offset() > 0 || result.value.length > pageSize) {
+            <wa-page-controls [offset]="offset()" [pageSize]="pageSize" [hasMore]="result.value.length > pageSize"
+              (change)="offset.set($event)" />
+          }
+        </section>
+      }
+    }
+  }
+}

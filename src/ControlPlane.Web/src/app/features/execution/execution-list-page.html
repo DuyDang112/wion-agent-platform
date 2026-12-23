@@ -1,0 +1,56 @@
+@let project = route.project();
+@let result = state();
+<header class="page-hero">
+  <div><h1>{{ deployments ? 'Deployments' : 'Runs' }}</h1>
+    <p>{{ deployments ? 'Published workflow versions and their access state.' : 'Execution status, receipts, and usage in this project.' }}</p></div>
+  @if (!deployments && project) { <a class="button" [routerLink]="[...project.link, 'deployments']">Open deployments <wa-icon name="arrowRight" [size]="17" /></a> }
+  @if (deployments && project?.access?.read) {
+    <a class="button" [routerLink]="[...(project?.link ?? []), 'catalog', 'versions']">Published versions</a>
+  }
+</header>
+@if (!deployments && scope(); as runScope) {
+  @for (key of [runScope]; track key) {
+    <wa-run-filter-form (applied)="apply($event)" />
+  }
+  <h2 #runResults tabindex="-1" class="section-title">Run results</h2>
+}
+@switch (result.status) {
+  @case ('loading') { <wa-status-panel [loadingLabel]="deployments ? 'Loading deployments…' : 'Loading runs…'" /> }
+  @case ('error') { <wa-status-panel [reason]="result.reason" (retry)="retry()" /> }
+  @case ('ready') {
+    <section class="panel" [attr.aria-label]="deployments ? 'Deployment list' : 'Run list'">
+      @if (result.value.rows.length === 0) {
+        <div class="directory-empty" role="status">
+          <p>{{ deployments ? 'No deployments on this page.' : hasFilters() ? 'No runs match these filters on this page.' : 'No runs on this page.' }}</p>
+        </div>
+      }
+      @else {
+        <ul class="directory-entries">
+          @if (result.value.section === 'deployments') {
+            @for (row of result.value.rows.slice(0, pageSize); track row.deploymentId) {
+              <li><a class="directory-row" [routerLink]="[...(project?.link ?? []), 'deployments', row.deploymentId]">
+                <span class="icon-tile"><wa-icon name="layers" /></span>
+                <span class="entry-name"><strong class="mono">{{ row.deploymentId }}</strong><small>Published {{ row.publishedAt | date:'medium' }}</small></span>
+                <span class="tag">{{ row.enabled ? 'Enabled' : 'Revoked' }}</span><wa-icon name="arrowRight" [size]="17" />
+              </a></li>
+            }
+          } @else {
+            @for (row of result.value.rows.slice(0, pageSize); track row.runId) {
+              <li><a class="directory-row" [routerLink]="[...(project?.link ?? []), 'runs', row.runId]">
+                <span class="icon-tile"><wa-icon name="activity" /></span>
+                <span class="entry-name"><strong class="mono">{{ row.runId }}</strong>
+                  <small>Deployment <span class="mono">{{ row.deploymentId }}</span></small>
+                  <small>{{ row.createdAt | date:'medium' }} · {{ row.spent | currency:'USD':'symbol':'1.2-8' }} spent</small>
+                </span>
+                <wa-run-status-badge [state]="row.status" /><wa-icon name="arrowRight" [size]="17" />
+              </a></li>
+            }
+          }
+        </ul>
+      }
+      @if (list().offset > 0 || result.value.rows.length > pageSize) {
+        <wa-page-controls [offset]="list().offset" [pageSize]="pageSize" [hasMore]="result.value.rows.length > pageSize" (change)="changePage($event)" />
+      }
+    </section>
+  }
+}

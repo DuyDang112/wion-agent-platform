@@ -2,7 +2,6 @@ using System.Text.Json;
 using Npgsql;
 using WionAgent.BuildingBlocks.Domain;
 using WionAgent.Runtime.Abstractions;
-using WionAgent.Runtime.Abstractions.Execution;
 using WionAgent.Workflow.Definitions;
 
 namespace WionAgent.Runtime.Infrastructure;
@@ -15,16 +14,16 @@ public static class ModelRegistry
     {
         var defaults = provider switch
         {
-            "mock" => DefaultExecutionProfile.Quote,
-            "openai" => DemoPublisher.RealQuote,
+            "mock" => BuiltInModelCatalog.MockPrice,
+            "openai" => BuiltInModelCatalog.OpenAiPrice,
             "anthropic" => new ModelCostQuote(Guid.Empty, 200_000, 512, 0, 0),
             "local" => new ModelCostQuote(Guid.Empty, 32_768, 512, 0, 0),
             _ => null
         };
         var name = provider switch
         {
-            "mock" => DefaultExecutionProfile.ModelName,
-            "openai" => modelName ?? DefaultExecutionProfile.RealModelName,
+            "mock" => ModelAdapterDefaults.MockModelName,
+            "openai" => modelName ?? ModelAdapterDefaults.OpenAiModelName,
             _ => modelName
         };
         if (name is not { Length: >= 1 and <= 128 } ||
@@ -40,7 +39,7 @@ public static class ModelRegistry
             decimal.Round(cachedPerToken, 12) != cachedPerToken ||
             (provider is "openai" or "anthropic") && (inputPerToken == 0 || outputPerToken == 0) ||
             provider == "anthropic" && cachedPerToken != inputPerToken ||
-            provider == "openai" && name == DefaultExecutionProfile.RealModelName && (inputPerToken < defaults.InputUsdPerToken ||
+            provider == "openai" && name == ModelAdapterDefaults.OpenAiModelName && (inputPerToken < defaults.InputUsdPerToken ||
                 outputPerToken < defaults.OutputUsdPerToken || cachedPerToken < defaults.CachedInputUsdPerToken.GetValueOrDefault()))
             return null;
         var raw = new ModelCostQuote(Guid.Empty, defaults.MaxInputTokens, defaults.MaxOutputTokens, inputPerToken, outputPerToken)
@@ -53,12 +52,10 @@ public static class ModelRegistry
 
     internal static bool Valid(Guid id, PublishedModelSpec model, ModelCostQuote price)
     {
-        if (id == DefaultExecutionProfile.Model)
-            return model == new PublishedModelSpec("mock", DefaultExecutionProfile.ModelName, DefaultExecutionProfile.OutputTokens, DefaultExecutionProfile.Price)
-                && price == DefaultExecutionProfile.Quote;
-        if (id == DefaultExecutionProfile.RealModel)
-            return model == new PublishedModelSpec("openai", DefaultExecutionProfile.RealModelName, DefaultExecutionProfile.RealOutputTokens, DefaultExecutionProfile.RealPrice)
-                && price == DemoPublisher.RealQuote;
+        if (id == BuiltInModelCatalog.MockVersionId)
+            return model == BuiltInModelCatalog.MockModel && price == BuiltInModelCatalog.MockPrice;
+        if (id == BuiltInModelCatalog.OpenAiVersionId)
+            return model == BuiltInModelCatalog.OpenAiModel && price == BuiltInModelCatalog.OpenAiPrice;
         if (price.CachedInputUsdPerToken is not { } cached) return false;
         var rebuilt = Build(model.Provider, price.InputUsdPerToken, price.OutputUsdPerToken, cached, model.Model);
         return rebuilt is { } x && x.Id == id && model == x.Model && price == x.Price;

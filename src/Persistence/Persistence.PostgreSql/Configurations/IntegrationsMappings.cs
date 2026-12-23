@@ -22,7 +22,9 @@ internal static class IntegrationsMappings
         ConfigureToolPermissions(model.Entity<ToolPermissionsRow>());
     }
 
-    private static void ConfigureHttpConnectionVersions(EntityTypeBuilder<HttpConnectionVersionsRow> table)
+    internal static void ConfigureHttpConnectionVersions(
+        EntityTypeBuilder<HttpConnectionVersionsRow> table,
+        bool includeRelationships = true)
     {
         table.ToTable("http_connection_versions", "execution", definition =>
         {
@@ -74,13 +76,18 @@ internal static class IntegrationsMappings
         table.HasAlternateKey(row => new { row.Org, row.Project, row.ConnectionId, row.Version })
             .HasName("http_connection_versions_org_project_connection_id_version_key");
 
-        table.HasOne<HttpConnectionsRow>().WithMany()
-            .HasForeignKey(row => new { row.Org, row.Project, row.ConnectionId })
-            .OnDelete(DeleteBehavior.NoAction)
-            .HasConstraintName("http_connection_versions_org_project_connection_id_fkey");
+        if (includeRelationships)
+        {
+            table.HasOne<HttpConnectionsRow>().WithMany()
+                .HasForeignKey(row => new { row.Org, row.Project, row.ConnectionId })
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("http_connection_versions_org_project_connection_id_fkey");
+        }
     }
 
-    private static void ConfigureHttpConnections(EntityTypeBuilder<HttpConnectionsRow> table)
+    internal static void ConfigureHttpConnections(
+        EntityTypeBuilder<HttpConnectionsRow> table,
+        bool includeRelationships = true)
     {
         table.ToTable("http_connections", "execution", definition =>
         {
@@ -143,19 +150,24 @@ internal static class IntegrationsMappings
         table.HasAlternateKey(row => new { row.Org, row.Project, row.Name })
             .HasName("http_connections_org_project_name_key");
 
-        table.HasOne<ProjectsRow>().WithMany()
-            .HasForeignKey(row => new { row.Org, row.Project })
-            .OnDelete(DeleteBehavior.NoAction)
-            .HasConstraintName("http_connections_org_project_fkey");
+        if (includeRelationships)
+        {
+            table.HasOne<ProjectsRow>().WithMany()
+                .HasForeignKey(row => new { row.Org, row.Project })
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("http_connections_org_project_fkey");
 
-        table.HasOne<HttpConnectionVersionsRow>().WithMany()
-            .HasForeignKey(row => new { row.Org, row.Project, row.Id, row.CredentialVersion })
-            .HasPrincipalKey(row => new { row.Org, row.Project, row.ConnectionId, row.VersionId })
-            .OnDelete(DeleteBehavior.NoAction)
-            .HasConstraintName("http_connections_org_project_id_credential_version_fkey");
+            table.HasOne<HttpConnectionVersionsRow>().WithMany()
+                .HasForeignKey(row => new { row.Org, row.Project, row.Id, row.CredentialVersion })
+                .HasPrincipalKey(row => new { row.Org, row.Project, row.ConnectionId, row.VersionId })
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("http_connections_org_project_id_credential_version_fkey");
+        }
     }
 
-    private static void ConfigureHttpOperationVersions(EntityTypeBuilder<HttpOperationVersionsRow> table)
+    internal static void ConfigureHttpOperationVersions(
+        EntityTypeBuilder<HttpOperationVersionsRow> table,
+        bool includeRelationships = true)
     {
         table.ToTable("http_operation_versions", "execution", definition =>
         {
@@ -213,13 +225,18 @@ internal static class IntegrationsMappings
         table.HasAlternateKey(row => new { row.Org, row.Project, row.ConnectionVersion, row.VersionId })
             .HasName("http_operation_versions_org_project_connection_version_vers_key");
 
-        table.HasOne<HttpConnectionVersionsRow>().WithMany()
-            .HasForeignKey(row => new { row.Org, row.Project, row.ConnectionVersion })
-            .OnDelete(DeleteBehavior.NoAction)
-            .HasConstraintName("http_operation_versions_org_project_connection_version_fkey");
+        if (includeRelationships)
+        {
+            table.HasOne<HttpConnectionVersionsRow>().WithMany()
+                .HasForeignKey(row => new { row.Org, row.Project, row.ConnectionVersion })
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("http_operation_versions_org_project_connection_version_fkey");
+        }
     }
 
-    private static void ConfigureMcpConnections(EntityTypeBuilder<McpConnectionsRow> table)
+    internal static void ConfigureMcpConnections(
+        EntityTypeBuilder<McpConnectionsRow> table,
+        bool includeRelationships = true)
     {
         table.ToTable("mcp_connections", "execution", definition =>
         {
@@ -306,13 +323,18 @@ internal static class IntegrationsMappings
             .HasColumnOrder(14)
             .HasDefaultValueSql("false");
 
-        table.HasOne<McpServersRow>().WithMany()
-            .HasForeignKey(row => new { row.Org, row.Project, row.ServerId })
-            .OnDelete(DeleteBehavior.NoAction)
-            .HasConstraintName("mcp_connections_org_project_server_id_fkey");
+        if (includeRelationships)
+        {
+            table.HasOne<McpServersRow>().WithMany()
+                .HasForeignKey(row => new { row.Org, row.Project, row.ServerId })
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("mcp_connections_org_project_server_id_fkey");
+        }
     }
 
-    private static void ConfigureMcpOauthStates(EntityTypeBuilder<McpOauthStatesRow> table)
+    internal static void ConfigureMcpOauthStates(
+        EntityTypeBuilder<McpOauthStatesRow> table,
+        bool includeRelationships = true)
     {
         table.ToTable("mcp_oauth_states", "execution", definition =>
         {
@@ -362,16 +384,21 @@ internal static class IntegrationsMappings
             .HasColumnType("timestamp with time zone")
             .HasColumnOrder(9);
 
-        table.HasOne<McpConnectionsRow>().WithMany()
-            .HasForeignKey(row => new { row.Org, row.Project, row.ConnectionId })
-            .OnDelete(DeleteBehavior.NoAction)
-            .HasConstraintName("mcp_oauth_states_org_project_connection_id_fkey");
+        if (includeRelationships)
+        {
+            table.HasOne<McpConnectionsRow>().WithMany()
+                .HasForeignKey(row => new { row.Org, row.Project, row.ConnectionId })
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("mcp_oauth_states_org_project_connection_id_fkey");
 
-        table.HasIndex(row => new { row.Org, row.Project, row.ExpiresAt })
-            .HasDatabaseName("mcp_oauth_expiry");
+            table.HasIndex(row => new { row.Org, row.Project, row.ExpiresAt })
+                .HasDatabaseName("mcp_oauth_expiry");
+        }
     }
 
-    private static void ConfigureMcpServers(EntityTypeBuilder<McpServersRow> table)
+    internal static void ConfigureMcpServers(
+        EntityTypeBuilder<McpServersRow> table,
+        bool includeRelationships = true)
     {
         table.ToTable("mcp_servers", "execution", definition =>
         {
@@ -438,13 +465,18 @@ internal static class IntegrationsMappings
             .HasColumnOrder(11)
             .HasDefaultValueSql("''::text");
 
-        table.HasOne<ProjectsRow>().WithMany()
-            .HasForeignKey(row => new { row.Org, row.Project })
-            .OnDelete(DeleteBehavior.NoAction)
-            .HasConstraintName("mcp_servers_org_project_fkey");
+        if (includeRelationships)
+        {
+            table.HasOne<ProjectsRow>().WithMany()
+                .HasForeignKey(row => new { row.Org, row.Project })
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("mcp_servers_org_project_fkey");
+        }
     }
 
-    private static void ConfigureMcpTools(EntityTypeBuilder<McpToolsRow> table)
+    internal static void ConfigureMcpTools(
+        EntityTypeBuilder<McpToolsRow> table,
+        bool includeRelationships = true)
     {
         table.ToTable("mcp_tools", "execution", definition =>
         {
@@ -503,13 +535,18 @@ internal static class IntegrationsMappings
         table.HasAlternateKey(row => new { row.Org, row.Project, row.CapabilityVersion })
             .HasName("mcp_tools_org_project_capability_version_key");
 
-        table.HasOne<McpConnectionsRow>().WithMany()
-            .HasForeignKey(row => new { row.Org, row.Project, row.ConnectionId })
-            .OnDelete(DeleteBehavior.NoAction)
-            .HasConstraintName("mcp_tools_org_project_connection_id_fkey");
+        if (includeRelationships)
+        {
+            table.HasOne<McpConnectionsRow>().WithMany()
+                .HasForeignKey(row => new { row.Org, row.Project, row.ConnectionId })
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("mcp_tools_org_project_connection_id_fkey");
+        }
     }
 
-    private static void ConfigureOrganizationModelProviders(EntityTypeBuilder<OrganizationModelProvidersRow> table)
+    internal static void ConfigureOrganizationModelProviders(
+        EntityTypeBuilder<OrganizationModelProvidersRow> table,
+        bool includeRelationships = true)
     {
         table.ToTable("organization_model_providers", "execution", definition =>
         {
@@ -560,10 +597,13 @@ internal static class IntegrationsMappings
             .HasColumnOrder(7)
             .HasDefaultValueSql("clock_timestamp()");
 
-        table.HasOne<OrganizationsRow>().WithMany()
-            .HasForeignKey(row => row.Org)
-            .OnDelete(DeleteBehavior.NoAction)
-            .HasConstraintName("organization_model_providers_org_fkey");
+        if (includeRelationships)
+        {
+            table.HasOne<OrganizationsRow>().WithMany()
+                .HasForeignKey(row => row.Org)
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("organization_model_providers_org_fkey");
+        }
     }
 
     private static void ConfigureProviderCredentials(EntityTypeBuilder<ProviderCredentialsRow> table)
@@ -623,7 +663,9 @@ internal static class IntegrationsMappings
             .HasConstraintName("provider_credentials_org_project_fkey");
     }
 
-    private static void ConfigureTaskPermissions(EntityTypeBuilder<TaskPermissionsRow> table)
+    internal static void ConfigureTaskPermissions(
+        EntityTypeBuilder<TaskPermissionsRow> table,
+        bool includeRelationships = true)
     {
         table.ToTable("task_permissions", "execution", definition =>
         {
@@ -659,13 +701,18 @@ internal static class IntegrationsMappings
             .HasColumnOrder(5)
             .HasDefaultValueSql("1");
 
-        table.HasOne<TaskVersionsRow>().WithMany()
-            .HasForeignKey(row => new { row.Org, row.Project, row.CapabilityVersion })
-            .OnDelete(DeleteBehavior.NoAction)
-            .HasConstraintName("task_permissions_org_project_capability_version_fkey");
+        if (includeRelationships)
+        {
+            table.HasOne<TaskVersionsRow>().WithMany()
+                .HasForeignKey(row => new { row.Org, row.Project, row.CapabilityVersion })
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("task_permissions_org_project_capability_version_fkey");
+        }
     }
 
-    private static void ConfigureTaskVersions(EntityTypeBuilder<TaskVersionsRow> table)
+    internal static void ConfigureTaskVersions(
+        EntityTypeBuilder<TaskVersionsRow> table,
+        bool includeRelationships = true)
     {
         table.ToTable("task_versions", "execution", definition =>
         {
@@ -715,27 +762,32 @@ internal static class IntegrationsMappings
             .HasColumnType("uuid")
             .HasColumnOrder(8);
 
-        table.HasOne<PublishedVersionsRow>().WithMany()
-            .HasForeignKey(row => new { row.Org, row.Project, row.CapabilityVersion })
-            .OnDelete(DeleteBehavior.NoAction)
-            .HasConstraintName("task_versions_org_project_capability_version_fkey");
+        if (includeRelationships)
+        {
+            table.HasOne<PublishedVersionsRow>().WithMany()
+                .HasForeignKey(row => new { row.Org, row.Project, row.CapabilityVersion })
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("task_versions_org_project_capability_version_fkey");
 
-        table.HasOne<HttpOperationVersionsRow>().WithMany()
-            .HasForeignKey(row => new { row.Org, row.Project, row.ConnectionVersion, row.OperationVersion })
-            .HasPrincipalKey(row => new { row.Org, row.Project, row.ConnectionVersion, row.VersionId })
-            .OnDelete(DeleteBehavior.NoAction)
-            .HasConstraintName("task_versions_org_project_connection_version_operation_ver_fkey");
+            table.HasOne<HttpOperationVersionsRow>().WithMany()
+                .HasForeignKey(row => new { row.Org, row.Project, row.ConnectionVersion, row.OperationVersion })
+                .HasPrincipalKey(row => new { row.Org, row.Project, row.ConnectionVersion, row.VersionId })
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("task_versions_org_project_connection_version_operation_ver_fkey");
 
-        table.HasOne<DraftsRow>().WithMany()
-            .HasForeignKey(row => new { row.Org, row.Project, row.TaskId })
-            .OnDelete(DeleteBehavior.NoAction)
-            .HasConstraintName("task_versions_org_project_task_id_fkey");
+            table.HasOne<DraftsRow>().WithMany()
+                .HasForeignKey(row => new { row.Org, row.Project, row.TaskId })
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("task_versions_org_project_task_id_fkey");
 
-        table.HasIndex(row => new { row.Org, row.Project, row.TaskId, row.CapabilityVersion })
-            .HasDatabaseName("task_versions_by_task");
+            table.HasIndex(row => new { row.Org, row.Project, row.TaskId, row.CapabilityVersion })
+                .HasDatabaseName("task_versions_by_task");
+        }
     }
 
-    private static void ConfigureToolPermissions(EntityTypeBuilder<ToolPermissionsRow> table)
+    internal static void ConfigureToolPermissions(
+        EntityTypeBuilder<ToolPermissionsRow> table,
+        bool includeRelationships = true)
     {
         table.ToTable("tool_permissions", "execution", definition =>
         {
@@ -771,9 +823,12 @@ internal static class IntegrationsMappings
             .HasColumnOrder(5)
             .HasDefaultValueSql("1");
 
-        table.HasOne<McpToolsRow>().WithMany()
-            .HasForeignKey(row => new { row.Org, row.Project, row.ToolId })
-            .OnDelete(DeleteBehavior.NoAction)
-            .HasConstraintName("tool_permissions_org_project_tool_id_fkey");
+        if (includeRelationships)
+        {
+            table.HasOne<McpToolsRow>().WithMany()
+                .HasForeignKey(row => new { row.Org, row.Project, row.ToolId })
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("tool_permissions_org_project_tool_id_fkey");
+        }
     }
 }

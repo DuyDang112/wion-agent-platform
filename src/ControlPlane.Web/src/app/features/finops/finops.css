@@ -1,0 +1,8 @@
+.budget-balances { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: .4rem 1rem; }
+.budget-balances div { border-bottom: 0; }
+.budget-balances dd { font-weight: 750; }
+.budget-edit { border-top: 1px solid var(--border); margin-top: .65rem; padding-top: .8rem; max-width: 35rem; }
+.month-selector .field-actions { max-width: 27rem; margin-bottom: 0; }
+.month-selector p:last-child { margin-bottom: 0; }
+.finops-table table { min-width: 38rem; }
+.finops-table th[scope='row'] { font-size: inherit; }

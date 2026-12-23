@@ -1,0 +1,92 @@
+@let current = draft();
+<header class="page-hero">
+  <div>
+    <h1>{{ current?.name ?? (draftId() ? 'Task draft' : 'New task') }}</h1>
+    @if (current) {
+      <p>Draft revision {{ current.revision }}{{ current.archived ? ' · Archived' : '' }}
+        @if (current.publishedRevision) { · Published revision {{ current.publishedRevision }} }
+      </p>
+    }
+  </div>
+  <a class="button" [routerLink]="listLink()">Back to Tasks</a>
+</header>
+@if (error()) { <p class="notice danger" role="alert">{{ error() }}</p> }
+@if (message()) { <p class="notice success" role="status">{{ message() }}</p> }
+@if (loading()) {
+  <wa-status-panel loadingLabel="Loading task draft…" />
+} @else if (!draftId() || current) {
+  @if (conflict()) {
+    <section class="panel feature-card" aria-label="Task revision conflict">
+      <h2>Review the saved revision</h2>
+      <button type="button" class="button" [disabled]="busy()" (click)="compare()">Compare task revision</button>
+      @if (latest(); as server) {
+        <details open><summary>Server revision {{ server.draft.revision }}</summary>
+          <pre class="data-preview">{{ pretty(server.definition) }}</pre>
+        </details>
+        <div class="actions">
+          <button type="button" class="button primary" [disabled]="server.draft.archived || !canEdit()"
+            (click)="applyLatest(true)">Keep my task edits</button>
+          <button type="button" class="button" (click)="applyLatest(false)">Use server task revision</button>
+        </div>
+      }
+    </section>
+  }
+  <section class="panel feature-card" aria-label="Task definition">
+    <h2>Definition</h2>
+    @if (canEdit()) {
+      <fieldset [disabled]="busy()">
+        <details>
+          <summary>Import task YAML</summary>
+          <label>Task YAML <textarea #yaml rows="8" spellcheck="false"></textarea></label>
+          <button type="button" class="button" (click)="importYaml(yaml)">Import task definition</button>
+        </details>
+        <label>Task kind
+          <select #kindSelect (change)="selectKind(kindSelect.value)">
+            <option value="" disabled [selected]="!kinds.includes($any(kind()))">Choose the task kind</option>
+            @for (item of kinds; track item) { <option [value]="item" [selected]="kind() === item">{{ item }}</option> }
+          </select>
+        </label>
+        @if (kind() === 'http' && project().access.read) {
+          <wa-http-task-picker [root]="project().api" (selected)="applyReferences($event)" />
+        }
+      </fieldset>
+    }
+    <label>Task definition (JSON)
+      <textarea #json rows="18" spellcheck="false" autocomplete="off" [readOnly]="!canEdit() || busy()"
+        [value]="text()" (input)="updateText(json.value)"></textarea>
+    </label>
+    <div class="actions">
+      @if (canEdit()) {
+        <button type="button" class="button" [disabled]="busy()" (click)="validate()">Validate task definition</button>
+        <button type="button" class="button primary" [disabled]="busy() || conflict() || (!!current && !dirty())"
+          (click)="save()">Save task draft</button>
+      }
+      @if (current && !current.archived && project().access.publish) {
+        <button type="button" class="button" [disabled]="busy() || !canPublish()"
+          (click)="confirmPublish.set(true)">Publish task revision {{ current.revision }}</button>
+      }
+      @if (dirty() && canEdit()) { <span>Unsaved changes</span> }
+    </div>
+    @if (confirmPublish() && canPublish()) {
+      <div class="confirm-box">
+        <p>Publish saved revision {{ current?.revision }} with its exact dependency references?</p>
+        <div class="actions">
+          <button type="button" class="button primary" [disabled]="busy()" (click)="publish()">Confirm task publication</button>
+          <button type="button" class="button subtle" (click)="confirmPublish.set(false)">Cancel</button>
+        </div>
+      </div>
+    }
+  </section>
+  @if (preview(); as result) {
+    <section class="panel feature-card" aria-label="Task validation result">
+      <h2>Validation passed</h2>
+      <p>{{ result.reference }}</p>
+      <p class="resource-id"><code>{{ result.versionId }}</code> · <code>{{ result.digest }}</code></p>
+    </section>
+  }
+  @if (current && project().access.read) {
+    <wa-task-versions [project]="project()" [taskId]="current.id" [publication]="publication()?.versionId" />
+  }
+} @else {
+  <button type="button" class="button" (click)="load()">Reload task draft</button>
+}

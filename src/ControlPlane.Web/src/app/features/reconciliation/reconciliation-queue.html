@@ -1,0 +1,80 @@
+@let models = kind() === 'models';
+@let result = state();
+@let intent = pending();
+<section class="panel feature-card receipt-section" [attr.aria-labelledby]="kind() + '-reconciliation'">
+  <h2 [id]="kind() + '-reconciliation'">{{ models ? 'Pending model calls' : 'Tool outcomes to reconcile' }}</h2>
+  <p>Up to 100 oldest entries for this project.
+    @if (models) { Reserved and pending holds appear here. Settlement applies to the original UTC claim month. }
+    @else { Dispatching and unknown receipts appear here until an outcome is attested. }
+  </p>
+  @if (result.status === 'ready') {
+    <button class="button" type="button" [disabled]="sending()" (click)="refresh()">
+      {{ models ? 'Refresh model calls' : 'Refresh tool outcomes' }}
+    </button>
+  }
+  @if (sending()) { <p role="status">Checking the reconciliation submission…</p> }
+  @if (message()) { <p class="notice success" role="status">{{ message() }}</p> }
+  @if (error()) { <p class="notice danger" role="alert">{{ error() }}</p> }
+  @if (last(); as item) {
+    @if (project().access.read) {
+      <p><a [routerLink]="[...project().link, 'runs', item.runId]" [fragment]="models ? 'usage-ledger' : 'tool-receipts'">
+        {{ models ? 'Review run ledger' : 'Review tool receipt' }}
+      </a></p>
+    }
+  }
+  @switch (result.status) {
+    @case ('loading') { <p role="status">Loading reconciliation items…</p> }
+    @case ('error') { <wa-status-panel [reason]="result.reason" (retry)="refresh()" /> }
+    @case ('ready') {
+      @if (intent) {
+        <div class="confirm-box">
+          @if (stillListed(result.value, intent.item)) {
+            <p>The item is still listed. Retry with the same evidence and values.</p>
+          } @else {
+            <p>The item is absent from this bounded list. Retry with the same evidence to verify the exact submission.</p>
+          }
+          <button class="button primary" type="button" [disabled]="sending()" (click)="send(intent)">Retry same submission</button>
+        </div>
+      }
+      @if (result.value.length) {
+        <div class="table-scroll receipt-section" tabindex="0" role="region"
+          [attr.aria-label]="models ? 'Pending model calls table' : 'Tool outcomes table'">
+          <table>
+            <thead><tr>
+              <th scope="col">Run</th><th scope="col">{{ models ? 'Model call' : 'Tool step' }}</th>
+              <th scope="col">State</th>
+              @if (models) { <th scope="col">Accounting</th><th scope="col">Held (USD)</th> }
+              <th scope="col">{{ models ? 'Claim created (UTC)' : 'Recorded (UTC)' }}</th><th scope="col">Action</th>
+            </tr></thead>
+            <tbody>
+              @for (item of result.value; track item.key) {
+                <tr>
+                  <td class="mono">
+                    @if (project().access.read) {
+                      <a [routerLink]="[...project().link, 'runs', item.runId]">{{ item.runId }}</a>
+                    } @else { {{ item.runId }} }
+                  </td>
+                  @if (item.kind === 'models') { <th scope="row" class="mono">{{ item.callId }}</th> }
+                  @else { <th scope="row">{{ item.nodeId }} · {{ item.handler }} @if (item.mutation) { <span class="tag">Mutation</span> }</th> }
+                  <td><span class="tag">{{ item.state }}</span></td>
+                  @if (item.kind === 'models') { <td>{{ item.accounting }}</td><td>{{ item.reserved | exactUsd }}</td> }
+                  <td><time [attr.datetime]="item.createdAt">{{ item.createdAt | date:'medium':'UTC' }}</time></td>
+                  <td>
+                    <button class="button" type="button" [disabled]="!!intent || sending()" (click)="select(item)">
+                      {{ models ? 'Review usage' : 'Review outcome' }}
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else { <p>{{ models ? 'No model holds in this list.' : 'No tool outcomes in this list.' }}</p> }
+      @if (editing(); as item) {
+        @for (key of [item.key]; track key) {
+          <wa-reconciliation-form [item]="item" (submitIntent)="send($event)" (dismiss)="editing.set(null)" />
+        }
+      }
+    }
+  }
+</section>

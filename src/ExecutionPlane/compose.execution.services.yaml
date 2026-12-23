@@ -1,0 +1,105 @@
+x-worker-env: &worker-env
+  WION_CONNECTION: "Host=postgres;Port=5432;Database=${WION_INFRA_DATABASE:-wionagent};Username=wion_runtime;Password=wion-runtime-local;Maximum Pool Size=16;Timeout=5;Command Timeout=5"
+  WION_WORKER_MODE: shared
+  WION_WORKER_SHARD_COUNT: "${WION_WORKER_SHARD_COUNT:-1}"
+  WION_WORKER_SHARD_INDEX: "${WION_WORKER_SHARD_INDEX:-0}"
+  WION_WORKER_PROBE_PORT: "8081"
+  TEMPORAL_ADDRESS: temporal:7233
+  TEMPORAL_NAMESPACE: "${WION_TEMPORAL_NAMESPACE:-default}"
+  WION_ARTIFACT_KEY_BASE64: "${WION_ARTIFACT_KEY_BASE64:-AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=}"
+  WION_ARTIFACT_KEY_ID: "${WION_ARTIFACT_KEY_ID:-local-v1}"
+x-connector-env: &connector-env
+  WION_CREDENTIAL_KEY_BASE64: "${WION_CREDENTIAL_KEY_BASE64:-ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8=}"
+  WION_CREDENTIAL_KEY_ID: "${WION_CREDENTIAL_KEY_ID:-v1}"
+  WION_MCP_ALLOW_LOOPBACK_HTTP: "${WION_MCP_ALLOW_LOOPBACK_HTTP:-true}"
+  WION_MCP_ENDPOINTS: "${WION_MCP_ENDPOINTS:-http://connector-demo:8080/mcp}"
+  WION_MCP_TOKEN_ENDPOINTS: "${WION_MCP_TOKEN_ENDPOINTS:-}"
+  WION_MCP_CLIENT_CREDENTIAL_ROUTES: "${WION_MCP_CLIENT_CREDENTIAL_ROUTES:-}"
+  WION_MCP_AUTHORIZATION_ENDPOINTS: "${WION_MCP_AUTHORIZATION_ENDPOINTS:-}"
+  WION_MCP_REDIRECT_URIS: "${WION_MCP_REDIRECT_URIS:-}"
+  WION_MCP_OAUTH_ROUTES: "${WION_MCP_OAUTH_ROUTES:-}"
+  WION_MCP_PRIVATE_HOSTS: "${WION_MCP_PRIVATE_HOSTS:-}"
+x-worker: &worker
+  depends_on:
+    postgres:
+      condition: service_healthy
+    temporal-namespace:
+      condition: service_completed_successfully
+    platform-provisioning:
+      condition: service_completed_successfully
+  restart: on-failure
+  stop_grace_period: 45s
+  healthcheck:
+    test:
+      - CMD
+      - bash
+      - -ec
+      - |
+        exec 3<>/dev/tcp/127.0.0.1/8081
+        printf 'GET /readyz HTTP/1.1\r\nHost: localhost:8081\r\nConnection: close\r\n\r\n' >&3
+        read -r protocol status remainder <&3
+        [[ "$$status" == 200 ]]
+    interval: 3s
+    timeout: 5s
+    retries: 30
+services:
+  workflow-worker:
+    <<: *worker
+    profiles: [split-task]
+    build:
+      context: ../..
+      target: workflow
+    image: wionagent/workflow-v23:local
+    environment:
+      <<: *worker-env
+      WION_TASK_TOKEN: "${WION_TASK_TOKEN:-local-task-token-change-me-01}"
+      WION_TASK_PROJECT_SLOTS: "${WION_TASK_PROJECT_SLOTS:-8}"
+      WION_WORKFLOW_PROJECT_SLOTS: "${WION_WORKFLOW_PROJECT_SLOTS:-${WION_TASK_PROJECT_SLOTS:-8}}"
+      WION_TASK_WORKFLOW_SLOTS: "${WION_TASK_WORKFLOW_SLOTS:-512}"
+      WION_TASK_CONTROL_SLOTS: "${WION_TASK_CONTROL_SLOTS:-512}"
+  task-worker:
+    <<: *worker
+    build:
+      context: ../..
+      target: task
+    image: wionagent/task-v23:local
+    environment:
+      <<: [*worker-env, *connector-env]
+      WION_TASK_QUEUES: "${WION_TASK_QUEUES:-all}"
+      WION_TASK_PROJECT_SLOTS: "${WION_TASK_PROJECT_SLOTS:-8}"
+      WION_WORKFLOW_PROJECT_SLOTS: "${WION_WORKFLOW_PROJECT_SLOTS:-${WION_TASK_PROJECT_SLOTS:-8}}"
+      WION_TASK_WORKFLOW_SLOTS: "${WION_TASK_WORKFLOW_SLOTS:-512}"
+      WION_TASK_CONTROL_SLOTS: "${WION_TASK_CONTROL_SLOTS:-512}"
+      WION_TASK_EXECUTION_SLOTS: "${WION_TASK_EXECUTION_SLOTS:-512}"
+      WION_TASK_HTTP_ORIGINS: "${WION_TASK_HTTP_ORIGINS:-}"
+      WION_TASK_ALLOW_LOCAL_HTTP: "${WION_TASK_ALLOW_LOCAL_HTTP:-false}"
+      WION_TASK_TOKEN: "${WION_TASK_TOKEN:-local-task-token-change-me-01}"
+      WION_CONNECTOR_BASE_URL: "${WION_CONNECTOR_BASE_URL:-http://connector-demo:8080}"
+      WION_ALLOW_LOCAL_HTTP: "${WION_ALLOW_LOCAL_HTTP:-true}"
+      WION_ENABLE_MUTATIONS: "${WION_ENABLE_MUTATIONS:-false}"
+      WION_CONNECTOR_TOKEN: "${WION_CONNECTOR_TOKEN:-}"
+  durable-dispatch-worker:
+    <<: *worker
+    build:
+      context: ../..
+      target: dispatch
+    image: wionagent/dispatch-v21:local
+    environment:
+      <<: *worker-env
+      WION_DISPATCH_TOKEN: "${WION_DISPATCH_TOKEN:-local-dispatch-token-change-me-01}"
+  agent-worker:
+    <<: *worker
+    build:
+      context: ../..
+      target: agent
+    image: wionagent/agent-v23:local
+    environment:
+      <<: [*worker-env, *connector-env]
+      WION_AGENT_TOKEN: "${WION_AGENT_TOKEN:-local-agent-token-change-me-01}"
+      WION_ENABLE_OPENAI: "${WION_ENABLE_OPENAI:-false}"
+      WION_ENABLE_ANTHROPIC: "${WION_ENABLE_ANTHROPIC:-false}"
+      WION_LOCAL_LLM_ENDPOINT: "${WION_LOCAL_LLM_ENDPOINT:-}"
+      WION_CONNECTOR_BASE_URL: "${WION_CONNECTOR_BASE_URL:-http://connector-demo:8080}"
+      WION_ALLOW_LOCAL_HTTP: "${WION_ALLOW_LOCAL_HTTP:-true}"
+      WION_CONNECTOR_TOKEN: "${WION_CONNECTOR_TOKEN:-}"
+      WION_MOCK_FAULT: "${WION_MOCK_FAULT:-}"

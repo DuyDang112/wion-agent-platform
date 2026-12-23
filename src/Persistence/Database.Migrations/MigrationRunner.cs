@@ -23,7 +23,7 @@ internal sealed class MigrationRunner(NpgsqlConnection connection)
             assembly.CreateMigration(pair.Value, context.Database.ProviderName!)).ToArray();
 
         // Every forward migration must add its reviewed post-migration contract to this list.
-        SchemaContract[] contracts = [SchemaContractVerifier.Baseline];
+        SchemaContract[] contracts = [SchemaContractVerifier.Baseline, SchemaContractVerifier.ParallelActivations];
         if (migrations.Length != contracts.Length || Id(migrations[0]) != PlatformSchema.BaselineMigration
             || context.Database.HasPendingModelChanges())
             throw new MigrationRejectedException("The migration chain, EF model and reviewed schema contracts disagree.");

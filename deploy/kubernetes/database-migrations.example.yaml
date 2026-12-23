@@ -1,4 +1,4 @@
-# Run as a release gate before bootstrap and platform workloads.
+# Run as a release gate before platform provisioning and workloads.
 # Pre-provision the database and roles. The Secret belongs only to this Job.
 apiVersion: batch/v1
 kind: Job

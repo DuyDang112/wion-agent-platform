@@ -1,0 +1,86 @@
+@let result = state();
+@if (project(); as project) {
+  <a class="back-link" [routerLink]="[...project.link, 'deployments']"><wa-icon name="arrowLeft" [size]="16" /> Deployments</a>
+  @switch (result.status) {
+    @case ('loading') { <wa-status-panel loadingLabel="Loading deployment…" /> }
+    @case ('error') { <wa-status-panel [reason]="result.reason" (retry)="refresh()" /> }
+    @case ('ready') {
+      @let detail = result.value;
+      @let plan = detail.manifest.Plan;
+      @let conversationRequired = !!plan && needsConsent(plan);
+      <header class="page-hero">
+        <div><h1>{{ plan?.Name ?? 'Deployment' }}</h1>
+          <p>Published {{ detail.deployment.publishedAt | date:'medium' }} @if (plan) { · Workflow version {{ plan.Version }} }</p></div>
+        <div class="actions">
+          <span class="tag">{{ detail.deployment.enabled ? 'Enabled' : 'Revoked' }}</span>
+          <button class="button" type="button" [disabled]="busy()" (click)="refresh()">Refresh deployment</button>
+        </div>
+      </header>
+      @if (project.access.publish && detail.deployment.enabled) {
+        <section class="panel feature-card" aria-label="Deployment access">
+          <h2>Deployment access</h2>
+          @if (confirmation()) {
+            <div class="confirm-box">
+              <p>Revoke this deployment? Revocation is permanent and blocks new runs.</p>
+              <div class="actions">
+                <button class="button primary" type="button" (click)="revoke()">Confirm revoke</button>
+                <button class="button" type="button" (click)="confirmation.set(false)">Keep enabled</button>
+              </div>
+            </div>
+          } @else {
+            <button class="button" type="button" [disabled]="busy()" (click)="confirmation.set(true)">Revoke deployment</button>
+          }
+          @if (busy()) { <p role="status">Checking deployment access…</p> }
+          @if (error()) { <p class="notice danger" role="alert">{{ error() }}</p> }
+        </section>
+      }
+      <div class="feature-grid">
+        <section class="panel feature-card" aria-label="Deployment pins">
+          <h2>Published manifest</h2>
+          <dl class="key-values">
+            <div><dt>Deployment</dt><dd class="mono">{{ detail.deployment.deploymentId }}</dd></div>
+            <div><dt>Manifest digest</dt><dd class="mono">{{ detail.deployment.digest }}</dd></div>
+            @if (plan) {
+              <div><dt>Workflow version ID</dt><dd class="mono">
+                <a [routerLink]="[...project.link, 'catalog', 'versions', plan.WorkflowVersionId]">{{ plan.WorkflowVersionId }}</a>
+              </dd></div>
+              <div><dt>Execution limit</dt><dd>{{ plan.MaxModelCalls }} model calls · {{ plan.MaxCostUsd | currency:'USD':'symbol':'1.2-8' }}</dd></div>
+            }
+            <div><dt>Model version</dt><dd class="mono">{{ detail.manifest.ModelVersionId }}</dd></div>
+            <div><dt>Price version</dt><dd class="mono">{{ detail.manifest.PriceVersionId }}</dd></div>
+            <div><dt>Side effects</dt><dd>{{ detail.manifest.SideEffectsDisabled ? 'Disabled' : 'Approval-gated' }}</dd></div>
+          </dl>
+          @if (plan) {
+            <details><summary>Pinned capabilities and step models</summary>
+              <ul class="metadata-list">
+                @for (node of plan.Nodes; track node.Id) {
+                  @if (node.CapabilityVersionId; as versionId) {
+                    <li>{{ node.Id }} · <a class="mono" [routerLink]="[...project.link, 'catalog', 'versions', versionId]">{{ versionId }}</a></li>
+                  }
+                }
+                @for (pin of detail.manifest.AgentModels ?? []; track pin.StepKey) {
+                  <li>{{ pin.StepKey }} model <span class="mono">{{ pin.ModelVersionId }}</span> · price <span class="mono">{{ pin.PriceVersionId }}</span></li>
+                }
+              </ul>
+            </details>
+          }
+          <details><summary>View manifest JSON</summary><pre class="data-preview">{{ pretty(detail.manifest) }}</pre></details>
+        </section>
+        @if (plan && project.access.operate) {
+          <div>
+            @if (conversationRequired) {
+              <wa-deployment-conversation [project]="project" [deploymentId]="detail.deployment.deploymentId"
+                [enabled]="detail.deployment.enabled && !busy()" (selected)="conversation.set($event)" />
+            }
+            @if (detail.deployment.enabled && !busy()) {
+              <wa-run-admission [project]="project" [detail]="detail" [inputSchema]="plan.InputSchema"
+                [maxBudget]="plan.MaxCostUsd" [conversationRequired]="conversationRequired" [conversation]="conversation()" />
+            }
+          </div>
+        }
+      </div>
+      @if (plan) { <wa-workflow-topology [definition]="plan" /> }
+      <wa-deployment-knowledge [project]="project" [deploymentId]="detail.deployment.deploymentId" />
+    }
+  }
+}

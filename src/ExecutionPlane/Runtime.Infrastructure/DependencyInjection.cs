@@ -1,9 +1,11 @@
 using WionAgent.Runtime.Infrastructure.Dynamic;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using WionAgent.Persistence.PostgreSql.Tenancy;
 using WionAgent.BuildingBlocks.Application;
 using WionAgent.Runtime.Abstractions;
 using WionAgent.Runtime.Abstractions.Execution;
+using WionAgent.Runtime.Core;
 
 namespace WionAgent.Runtime.Infrastructure;
 
@@ -13,28 +15,10 @@ public static class PostgreSqlRegistration
     {
         ProductionConfiguration.ValidateHost(pool);
         services.AddSingleton(_ => new ExecutionHostIdentity(ExecutionEnvironment.Load(pool)));
-        return AddExecutionServices(services, connectionString, pool != "operator", (_, sp) =>
-            sp.GetRequiredService<ExecutionHostIdentity>());
+        return AddExecutionServices(services, connectionString, pool != "operator");
     }
 
-    public static IServiceCollection AddPostgreSqlTaskWorkerStore(this IServiceCollection services,
-        string connectionString, IReadOnlyList<string> pools)
-    {
-        foreach (var pool in pools)
-        {
-            if (pool is not ("workflow" or "activity" or "tool"))
-                throw new InvalidOperationException("Invalid Task Worker pool.");
-            ProductionConfiguration.ValidateHost(pool);
-            services.AddKeyedSingleton(pool, (_, _) => new ExecutionHostIdentity(ExecutionEnvironment.Load(pool)));
-        }
-        services.AddScoped<IPinnedTaskReader, PinnedTaskReader>();
-        return AddExecutionServices(services, connectionString, true, (selection, sp) =>
-            sp.GetRequiredKeyedService<ExecutionHostIdentity>(
-                selection.Pool ?? throw new InvalidOperationException("Activity pool not bound.")));
-    }
-
-    private static IServiceCollection AddExecutionServices(IServiceCollection services, string connectionString, bool worker,
-        Func<ProjectScopeSelection, IServiceProvider, ExecutionHostIdentity> resolveIdentity)
+    private static IServiceCollection AddExecutionServices(IServiceCollection services, string connectionString, bool worker)
     {
         ProductionConfiguration.ValidateDatabase(connectionString);
         services.AddSingleton(_ => ScopedPostgresConnection.CreateDataSource(connectionString));
@@ -47,12 +31,15 @@ public static class PostgreSqlRegistration
         services.AddScoped(sp =>
         {
             var selection = sp.GetRequiredService<ProjectScopeSelection>();
-            var host = resolveIdentity(selection, sp);
+            var host = sp.GetRequiredService<ExecutionHostIdentity>();
             var scope = selection.Scope
                 ?? (host.Dedicated ? host.Identity.Scope : throw new InvalidOperationException("Project scope not bound."));
             if (selection.Pool is { } pool && pool != host.Identity.Pool || host.Dedicated && scope != host.Identity.Scope)
                 throw new InvalidOperationException("Execution identity does not match scope binding.");
-            return host.Identity with { Scope = scope };
+            return host.Identity with
+            {
+                Scope = scope
+            };
         });
         services.AddSingleton(_ => ArtifactCrypto.Load());
         services.AddSingleton<PublishedSnapshotCache>();
@@ -60,26 +47,33 @@ public static class PostgreSqlRegistration
         services.AddScoped<IPublishedExecutionReader>(sp => sp.GetRequiredService<PublishedCatalog>());
         services.AddScoped<RunActivityAuthorizer>();
         services.AddScoped<IRunActivityAuthorizer>(sp => sp.GetRequiredService<RunActivityAuthorizer>());
+        services.AddScoped<IBoundPublishedExecutionReader, BoundPublishedExecutionReader>();
         services.AddScoped<PostgresRunStore>();
-        services.AddScoped<DynamicPlanReader>();
+        services.AddScoped(sp => new DynamicPlanReader(
+            sp.GetRequiredService<NpgsqlDataSource>(),
+            sp.GetRequiredService<IBoundPublishedExecutionReader>()));
         services.AddScoped<GraphControlExecutor>();
         services.AddScoped<ApprovalNodeExecutor>();
         services.AddScoped<ApprovalCommandStore>();
         services.AddScoped<DynamicStepPreparation>();
         services.AddScoped<DynamicStepJournal>();
-        services.AddScoped<DynamicNodeExecutor>();
+        services.AddScoped<IStepPreparation>(sp => sp.GetRequiredService<DynamicStepPreparation>());
+        services.AddScoped<IStepCompletion>(sp => sp.GetRequiredService<DynamicStepJournal>());
+        services.AddScoped<StepExecutionPipeline>();
         services.AddScoped<DynamicRunFinalizer>();
         services.AddScoped<StepProjectionReader>();
         services.AddScoped<IWorkflowAdmissionReader>(sp => sp.GetRequiredService<PostgresRunStore>());
         services.AddScoped<IRunJsonArtifacts, PostgresJsonArtifacts>();
-        services.AddScoped<IPinnedAgentExecutionReader, PinnedAgentExecutionReader>();
+        services.AddScoped<IPinnedAgentExecutionReader>(sp => new PinnedAgentExecutionReader(
+            sp.GetRequiredService<NpgsqlDataSource>(),
+            sp.GetRequiredService<IBoundPublishedExecutionReader>()));
         services.AddScoped<IAgentContextReader, PostgresAgentContextReader>();
         services.AddScoped<ConversationStore>();
         services.AddScoped<IModelCallStore, PostgresModelCallStore>();
-        services.AddScoped<IModelCostPlanner, PinnedModelCostPlanner>();
         services.AddScoped<PostgresOutbox>();
         services.AddScoped<ReconciliationStore>();
         services.AddScoped<ProjectOperationsReader>();
+        services.AddScoped<ToolCallAuthority>();
         services.AddScoped<ToolCallStore>();
         services.AddScoped<ToolCallProjectionReader>();
         services.AddScoped<ToolReconciliationStore>();

@@ -1,0 +1,55 @@
+@if (notice()) { <p class="notice success" role="status">{{ notice() }}</p> }
+@if (error()) { <p class="notice danger" role="alert">{{ error() }}</p> }
+@let view = state();
+@switch (view.status) {
+  @case ('loading') { <wa-status-panel loadingLabel="Loading provider metadata…" /> }
+  @case ('error') { <wa-status-panel [reason]="view.reason" (retry)="reload()" /> }
+  @case ('ready') {
+    @if (edit(); as change) {
+      <section class="panel feature-card model-credential-form" aria-label="Provider change">
+        @if (change.enabled && change.row.provider !== 'mock') {
+          <form autocomplete="off" (submit)="$event.preventDefault(); apply(key)">
+            <h2>{{ change.row.hasCredential ? 'Rotate' : 'Set' }} {{ change.row.provider }} credential</h2>
+            <label>Provider API key <input #key type="password" autocomplete="new-password" spellcheck="false" required maxlength="4096" /></label>
+            <div class="actions">
+              <button class="button primary" type="submit">Save credential</button>
+              <button class="button subtle" type="button" (click)="edit.set(null)">Cancel</button>
+            </div>
+          </form>
+        } @else {
+          <h2>{{ change.enabled ? 'Enable' : 'Revoke' }} {{ change.row.provider }}</h2>
+          @if (!change.enabled) { <p>New requests using this provider will be denied for this organization.</p> }
+          <div class="actions">
+            <button class="button primary" type="button" (click)="apply(undefined)">
+              {{ change.enabled ? 'Confirm enable' : 'Confirm revoke' }}
+            </button>
+            <button class="button subtle" type="button" (click)="edit.set(null)">Cancel</button>
+          </div>
+        }
+      </section>
+    }
+    <section class="panel feature-card" aria-label="Provider metadata">
+      <ul class="compact-list">
+        @for (row of view.value; track row.provider) {
+          <li>
+            <div>
+              <strong>{{ row.provider }}</strong>
+              <small>{{ row.enabled ? 'Enabled' : row.revision ? 'Revoked' : 'Unconfigured' }} · Revision {{ row.revision }}</small>
+              @if (row.provider !== 'mock') { <small>{{ row.hasCredential ? 'Credential stored' : 'No stored credential' }}</small> }
+            </div>
+            <div class="actions">
+              @if (row.provider !== 'mock' || !row.enabled) {
+                <button class="button" type="button" [disabled]="!!edit() || busy()" (click)="open(row, true)">
+                  {{ row.provider === 'mock' ? 'Enable provider' : row.hasCredential ? 'Rotate credential' : 'Set credential' }}
+                </button>
+              }
+              @if (row.enabled) {
+                <button class="button subtle" type="button" [disabled]="!!edit() || busy()" (click)="open(row, false)">Revoke provider</button>
+              }
+            </div>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+}

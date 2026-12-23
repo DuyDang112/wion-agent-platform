@@ -1,0 +1,65 @@
+@let view = list.state();
+@let project = scope().project;
+@if (result(); as update) {
+  <p class="notice" [class.success]="update.success" [class.danger]="!update.success"
+    [attr.role]="update.success ? 'status' : 'alert'">{{ update.message }}</p>
+}
+@switch (view.status) {
+  @case ('loading') { <wa-status-panel loadingLabel="Loading model entitlements…" /> }
+  @case ('error') { <wa-status-panel [reason]="view.reason" (retry)="list.reload()" /> }
+  @case ('ready') {
+    <section class="panel" aria-label="Model entitlements">
+      @if (!view.value.rows.length) {
+        <div class="directory-empty">
+          <p>{{ project ? 'No organization model candidates on this page.' : 'No catalog versions on this page.' }}</p>
+        </div>
+      } @else {
+        <div class="table-scroll model-table" tabindex="0" role="region" aria-label="Model entitlements table">
+          <table>
+            <thead><tr><th scope="col">Version</th><th scope="col">Grants</th><th scope="col">Availability</th>
+              @if (scope().admin) { <th scope="col">Action</th> }</tr></thead>
+            <tbody>
+              @for (row of view.value.rows.slice(0, list.pageSize); track row.id) {
+                <tr>
+                  <td><wa-model-identifiers [version]="row" /></td>
+                  <td>
+                    <dl class="model-layer-list">
+                      <div><dt>Platform</dt><dd>{{ row.platformEnabled ? 'Enabled' : 'Disabled' }}</dd></div>
+                      <div><dt>Organization</dt><dd>
+                        {{ row.organizationEnabled ? 'Enabled' : !project && !row.revision ? 'No grant' : 'Disabled' }}
+                      </dd></div>
+                      @if (project) {
+                        <div><dt>Project</dt><dd>{{ row.enabled ? 'Enabled' : row.revision ? 'Disabled' : 'No grant' }}</dd></div>
+                      }
+                    </dl>
+                    <small>{{ project ? 'Project' : 'Organization' }} revision {{ row.revision }}</small>
+                  </td>
+                  <td>
+                    <dl class="model-layer-list">
+                      <div><dt>Effective grant</dt><dd>{{ row.effectiveEnabled ? 'Granted' : 'Denied' }}</dd></div>
+                      @if (view.value.settings; as settings) {
+                        @let allowed = providerAllowed(settings, row.model.provider);
+                        <div><dt>Project provider policy</dt><dd>{{ allowed ? 'Allowed' : 'Blocked' }}</dd></div>
+                      }
+                    </dl>
+                  </td>
+                  @if (scope().admin) {
+                    <td>
+                      <wa-model-toggle [enabled]="row.enabled"
+                        [blocked]="toggle.busy() || (!row.enabled && (!row.platformEnabled || (project && !row.organizationEnabled)))"
+                        enableLabel="Grant access" disableLabel="Revoke grant" (confirmed)="change(row)" />
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      @if (list.offset() || view.value.rows.length > list.pageSize) {
+        <wa-page-controls [offset]="list.offset()" [pageSize]="list.pageSize" [hasMore]="view.value.rows.length > list.pageSize"
+          (change)="list.offset.set($event)" />
+      }
+    </section>
+  }
+}

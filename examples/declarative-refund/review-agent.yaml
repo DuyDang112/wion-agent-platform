@@ -1,0 +1,7 @@
+name: orders.declarative-reviewer
+version: 1
+kind: agent
+instruction: 'Review the supplied eligibility decision and give refund advice. Human approval is required before a refund.'
+inputSchema: '{"type":"object","required":["orderId","decision"],"properties":{"orderId":{"type":"string"},"decision":{"type":"string","enum":["eligible","ineligible"]}},"additionalProperties":false}'
+outputSchema: '{"type":"object","required":["decision","reason"],"properties":{"decision":{"type":"string","enum":["eligible","ineligible","review"]},"reason":{"type":"string"}},"additionalProperties":false}'
+readOnly: true

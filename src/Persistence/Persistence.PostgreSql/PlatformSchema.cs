@@ -4,9 +4,9 @@ namespace WionAgent.Persistence.PostgreSql;
 
 public static class PlatformSchema
 {
-    // This release accepts exactly the baseline migration history. Future releases declare their own window.
     public const string BaselineMigration = "20261221081947_InitialPlatformBaseline";
-    private const string BaselineProductVersion = "10.0.16";
+    private const string ParallelActivationsMigration = "20261222023523_ParallelActivations";
+    private const string ProductVersion = "10.0.16";
 
     public static async Task<bool> IsCompatibleAsync(NpgsqlDataSource source, CancellationToken ct)
     {
@@ -16,12 +16,16 @@ public static class PlatformSchema
         {
             await using var connection = await source.OpenConnectionAsync(deadline.Token);
             await using var command = new NpgsqlCommand("""
-                SELECT "MigrationId", "ProductVersion" FROM public."__EFMigrationsHistory" LIMIT 2
+                SELECT "MigrationId", "ProductVersion" FROM public."__EFMigrationsHistory"
+                ORDER BY "MigrationId" COLLATE "C" LIMIT 3
                 """, connection);
             await using var rows = await command.ExecuteReaderAsync(deadline.Token);
             return await rows.ReadAsync(deadline.Token)
                 && rows.GetString(0) == BaselineMigration
-                && rows.GetString(1) == BaselineProductVersion
+                && rows.GetString(1) == ProductVersion
+                && await rows.ReadAsync(deadline.Token)
+                && rows.GetString(0) == ParallelActivationsMigration
+                && rows.GetString(1) == ProductVersion
                 && !await rows.ReadAsync(deadline.Token);
         }
         catch (Exception error) when (error is NpgsqlException or TimeoutException or OperationCanceledException)

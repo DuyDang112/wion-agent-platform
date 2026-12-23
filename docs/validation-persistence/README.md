@@ -273,7 +273,7 @@ states, the explicit adoption path, review commands and recovery ordering.
 
 ## Current deployment on shared PostgreSQL
 
-The rollout uses the current dag-v4 and unified Task Worker contract. The
+The rollout introduced the unified Task Worker contract. The
 historical SQL directory was removed from the active tree. Git revision
 `1bfbe71` retains the original scripts and their checksums. The adoption test
 now provisions its disposable fixture through Database.Migrations and
@@ -304,3 +304,21 @@ passed. The new local stack uses API port 48090, Temporal gRPC port 47233 and
 Temporal UI port 48233. The earlier local stack and its volumes remain
 available. This deployment used fresh data, mock inference and a synthetic
 connector.
+
+## Identity on shared PostgreSQL
+
+The Identity Compose overlay provisions the dedicated `wion_identity` role
+and database on `postgres:5432`. Identity retains its own EF history. On a
+fresh combined stack, `tests/smoke/test_openiddict.py` and
+`tests/smoke/test_erp_mcp.py` passed. Repeating database provisioning and
+`Identity.Api --migrate` succeeded. The platform catalog verifier passed.
+Database checks confirmed that platform and Temporal roles lacked CONNECT
+on `wion_identity`, and that Identity and platform entities remained in
+their respective databases.
+
+The new Identity service was then enabled on `wionagent-current` at loopback
+port 4894. Identity discovery, sign-in and token refresh passed. Identity's
+history contained `20261220074211_InitialIdentity`. PostgreSQL, Temporal and
+the Control API kept their container IDs and start times. The Control API
+remained ready in its existing local-auth mode. Cross-service OIDC validation
+was exercised on the isolated combined stack.

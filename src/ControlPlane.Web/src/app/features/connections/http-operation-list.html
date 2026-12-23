@@ -1,0 +1,40 @@
+<section class="panel feature-card" aria-label="Published HTTP operations">
+  <h2>Operations</h2>
+  @if (admin() && !editing()) {
+    <button class="button" type="button" (click)="editing.set(true); publishedId.set('')">New operation version</button>
+  }
+  @if (admin() && editing()) {
+    <wa-http-operation-editor [path]="path()" [version]="version()" (closed)="editing.set(false)"
+      (published)="published($event)" (refresh)="reload()" />
+  }
+  @if (publishedId()) { <p class="notice" role="status">Published operation <code>{{ publishedId() }}</code></p> }
+  @let view = state();
+  @switch (view.status) {
+    @case ('loading') { <wa-status-panel loadingLabel="Loading operations…" /> }
+    @case ('error') { <wa-status-panel [reason]="view.reason" (retry)="reload()" /> }
+    @case ('ready') {
+      @if (view.value.operations.length) {
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th scope="col">Operation version</th><th scope="col">Version ID</th><th scope="col">Digest</th></tr></thead>
+            <tbody>
+              @for (row of view.value.operations; track row.versionId) {
+                <tr>
+                  <th scope="row">{{ row.name }}@{{ row.version }}</th>
+                  <td class="mono">{{ row.versionId }}</td>
+                  <td class="mono">{{ row.digest }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p>No published operations on this page.</p>
+      }
+      @if (offset() || view.value.hasMore) {
+        <wa-page-controls [offset]="offset()" [pageSize]="pageSize" [hasMore]="view.value.hasMore"
+          (change)="offset.set($event)" />
+      }
+    }
+  }
+</section>

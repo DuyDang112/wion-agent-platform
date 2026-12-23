@@ -1,6 +1,6 @@
 apiVersion: wionagent.io/v1
 name: order-agent-conversation
-version: 1
+version: 3
 entrypoint: review
 inputSchema: '{"type":"object","required":["orderId"],"properties":{"orderId":{"type":"string"}},"additionalProperties":false}'
 maxModelCalls: 1

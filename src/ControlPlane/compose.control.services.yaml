@@ -1,0 +1,84 @@
+# Local Control Plane deployment with platform PostgreSQL.
+name: wionagent-control-dev
+x-control:
+  environment: &control-env
+    WION_CONNECTION: "Host=postgres;Port=5432;Database=${WION_INFRA_DATABASE:-wionagent};Username=wion_runtime;Password=wion-runtime-local;Maximum Pool Size=16;Timeout=5;Command Timeout=5"
+    WION_ARTIFACT_KEY_BASE64: "${WION_ARTIFACT_KEY_BASE64:-AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=}"
+    WION_ARTIFACT_KEY_ID: "${WION_ARTIFACT_KEY_ID:-local-v1}"
+    WION_CREDENTIAL_KEY_BASE64: "${WION_CREDENTIAL_KEY_BASE64:-ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8=}"
+    WION_CREDENTIAL_KEY_ID: "${WION_CREDENTIAL_KEY_ID:-v1}"
+    WION_MCP_ALLOW_LOOPBACK_HTTP: "${WION_MCP_ALLOW_LOOPBACK_HTTP:-true}"
+    WION_MCP_ENDPOINTS: "${WION_MCP_ENDPOINTS:-http://connector-demo:8080/mcp}"
+    WION_MCP_TOKEN_ENDPOINTS: "${WION_MCP_TOKEN_ENDPOINTS:-}"
+    WION_MCP_CLIENT_CREDENTIAL_ROUTES: "${WION_MCP_CLIENT_CREDENTIAL_ROUTES:-}"
+    WION_MCP_AUTHORIZATION_ENDPOINTS: "${WION_MCP_AUTHORIZATION_ENDPOINTS:-}"
+    WION_MCP_REDIRECT_URIS: "${WION_MCP_REDIRECT_URIS:-}"
+    WION_MCP_OAUTH_ROUTES: "${WION_MCP_OAUTH_ROUTES:-}"
+    WION_MCP_PRIVATE_HOSTS: "${WION_MCP_PRIVATE_HOSTS:-}"
+services:
+  control-plane-host:
+    build:
+      context: ../..
+      target: control-host
+    image: wionagent/control-host:local
+    depends_on:
+      platform-provisioning:
+        condition: service_completed_successfully
+    restart: on-failure
+    stop_grace_period: 45s
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -ec
+        - |
+          exec 3<>/dev/tcp/127.0.0.1/8080
+          printf 'GET /readyz HTTP/1.1\r\nHost: localhost:8080\r\nConnection: close\r\n\r\n' >&3
+          read -r protocol status remainder <&3
+          [[ "$$status" == 200 ]]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+    ports:
+      - "127.0.0.1:${WION_CONTROL_PORT:-8090}:8080"
+    environment:
+      <<: *control-env
+      ASPNETCORE_URLS: "http://0.0.0.0:8080"
+      WION_CONTROL_CONNECTION: "Host=postgres;Port=5432;Database=${WION_INFRA_DATABASE:-wionagent};Username=wion_control;Password=wion-control-local;Maximum Pool Size=16;Timeout=5;Command Timeout=5"
+      WION_OPERATOR_TOKEN: "${WION_OPERATOR_TOKEN:-local-operator-token-change-me-01}"
+      WION_TASK_HTTP_ORIGINS: "${WION_TASK_HTTP_ORIGINS:-}"
+      WION_TASK_ALLOW_LOCAL_HTTP: "${WION_TASK_ALLOW_LOCAL_HTTP:-false}"
+      WION_AUTH_MODE: "${WION_AUTH_MODE:-local}"
+      WION_METRICS_ENABLED: "${WION_METRICS_ENABLED:-true}"
+      WION_SWAGGER_ENABLED: "${WION_SWAGGER_ENABLED:-true}"
+      WION_API_PLATFORM_ADMIN_TOKEN: "${WION_API_PLATFORM_ADMIN_TOKEN:-local-api-platform-admin-token-change-me-01}"
+      WION_API_READER_TOKEN: "${WION_API_READER_TOKEN:-local-api-reader-token-change-me-01}"
+      WION_API_EDITOR_TOKEN: "${WION_API_EDITOR_TOKEN:-local-api-editor-token-change-me-01}"
+      WION_API_PUBLISHER_TOKEN: "${WION_API_PUBLISHER_TOKEN:-local-api-publisher-token-change-me-01}"
+      WION_API_OPERATOR_TOKEN: "${WION_API_OPERATOR_TOKEN:-local-api-operator-token-change-me-01}"
+      WION_OIDC_AUTHORITY: "${WION_OIDC_AUTHORITY:-}"
+      WION_OIDC_DEVELOPMENT: "${WION_OIDC_DEVELOPMENT:-false}"
+      WION_OIDC_DEVELOPMENT_BACKCHANNEL:
+      WION_OIDC_OPENIDDICT: "${WION_OIDC_OPENIDDICT:-false}"
+      WION_OIDC_INTROSPECTION_SECRET: "${WION_OIDC_INTROSPECTION_SECRET:-}"
+      WION_PLATFORM_ADMIN_SUBJECTS: "${WION_PLATFORM_ADMIN_SUBJECTS:-}"
+      WION_OIDC_AUDIENCE: "${WION_OIDC_AUDIENCE:-}"
+  console:
+    build:
+      context: ../..
+      target: console
+    ports: ["127.0.0.1:${WION_CONTROL_CONSOLE_PORT:-8094}:8080"]
+    volumes:
+      - ../../deploy/console/control-local.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      control-plane-host:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          wget -q -T 2 --spider http://127.0.0.1:8080/console/index.html &&
+          wget -q -T 2 -O /dev/null http://127.0.0.1:8080/readyz
+      interval: 3s
+      timeout: 5s
+      retries: 20

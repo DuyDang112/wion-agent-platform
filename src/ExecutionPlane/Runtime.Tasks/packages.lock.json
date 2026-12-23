@@ -11,6 +11,13 @@
       "wionagent.buildingblocks.domain": {
         "type": "Project"
       },
+      "wionagent.business.sdk": {
+        "type": "Project",
+        "dependencies": {
+          "WionAgent.Runtime.Abstractions": "[1.0.0, )",
+          "WionAgent.Workflow.Definitions": "[1.0.0, )"
+        }
+      },
       "wionagent.runtime.abstractions": {
         "type": "Project",
         "dependencies": {
